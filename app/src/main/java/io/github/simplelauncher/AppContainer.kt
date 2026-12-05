@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.LauncherApps
 import io.github.simplelauncher.apps.AppRepository
 import io.github.simplelauncher.apps.CustomIconFiles
+import io.github.simplelauncher.apps.CustomizationCleaner
 import io.github.simplelauncher.apps.CustomizationRepository
 import java.io.File
 import kotlinx.coroutines.withContext
@@ -93,14 +94,7 @@ class AppContainer(context: Context) {
             // Images left behind by a crash between saving one and storing its name.
             runCatching { iconFiles.sweep(customizations.imageFiles()) }
         }
-        appScope.launch {
-            appSource.removals().collect { removal ->
-                runCatching {
-                    customizations.removePackage(removal.packageName, removal.userSerial)
-                        .forEach { withContext(Dispatchers.IO) { iconFiles.delete(it) } }
-                }
-            }
-        }
+        CustomizationCleaner(appSource, customizations, appScope) { iconFiles.delete(it) }.start()
         appScope.launch {
             appSource.changes().collect { pkg -> if (pkg != null) iconCache.onPackageChanged(pkg) else iconCache.clear() }
         }

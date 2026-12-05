@@ -95,8 +95,9 @@ class IconCache(
     fun onPackageChanged(packageName: String) {
         val usedPack = settings.value?.pack == packageName ||
             overrides.value?.values?.any { (it.icon as? IconOverride.Pack)?.packageName == packageName } == true
+        // Any pack read earlier (selected before, browsed in Edit) must be read again; unread ones cost nothing.
+        packs.invalidate(packageName)
         if (usedPack) {
-            packs.invalidate(packageName)
             store.clear()
         } else {
             store.invalidate(packageName)

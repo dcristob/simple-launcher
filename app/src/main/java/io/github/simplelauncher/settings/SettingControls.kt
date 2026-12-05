@@ -1,5 +1,6 @@
 package io.github.simplelauncher.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -77,7 +78,8 @@ fun SliderRow(
     value: Int,
     range: IntRange,
     step: Int,
-    format: (Int) -> String,
+    /** A string resource with one integer argument, e.g. "%1$d %%". */
+    @StringRes format: Int,
     onChange: (Int) -> Unit,
     enabled: Boolean = true,
 ) {
@@ -91,7 +93,7 @@ fun SliderRow(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text(format(snapped), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(format, snapped), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Slider(
             value = dragging,

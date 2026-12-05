@@ -54,7 +54,7 @@ private fun LabelAreaScreen(area: LabelArea, style: LabelStyle, onChange: (Label
                 value = style.sizeSp,
                 range = LabelStyle.MIN_SIZE..LabelStyle.MAX_SIZE,
                 step = 1,
-                format = { "$it sp" },
+                format = R.string.settings_sp,
                 onChange = { onChange(style.copy(sizeSp = it)) },
                 enabled = on,
             )

@@ -1,6 +1,7 @@
 package io.github.simplelauncher.apps
 
 import androidx.room.withTransaction
+import io.github.simplelauncher.layout.AppPresence
 import io.github.simplelauncher.layout.db.AppCustomizationEntity
 import io.github.simplelauncher.layout.db.LauncherDatabase
 import kotlinx.coroutines.flow.Flow
@@ -39,6 +40,33 @@ class CustomizationRepository(private val db: LauncherDatabase) {
         val files = dao.forPackage(packageName, userSerial).mapNotNull { it.iconFile }
         dao.deletePackage(packageName, userSerial)
         files
+    }
+
+    /**
+     * Brings the rows in line with what is installed, as [check] reports it: rows of [AppPresence.Missing]
+     * apps are deleted, [AppPresence.Moved] ones follow the app to its new activity (unless that one is
+     * already customized, which wins), anything else is kept. Returns the image files no row uses any more.
+     */
+    suspend fun reconcile(check: suspend (AppKey) -> AppPresence): List<String> {
+        val verdicts = dao.allRows().mapNotNull { row ->
+            val key = AppKey.unflatten(row.appKey) ?: return@mapNotNull null
+            row.appKey to check(key)
+        }.filter { it.second is AppPresence.Missing || it.second is AppPresence.Moved }
+        if (verdicts.isEmpty()) return emptyList()
+        return db.withTransaction {
+            val dropped = mutableListOf<String>()
+            for ((flat, presence) in verdicts) {
+                val row = dao.get(flat) ?: continue
+                dao.delete(flat)
+                val to = (presence as? AppPresence.Moved)?.to
+                if (to != null && dao.get(to.flatten()) == null) {
+                    dao.put(row.copy(appKey = to.flatten(), packageName = to.packageName, userSerial = to.userSerial))
+                } else {
+                    row.iconFile?.let { dropped += it }
+                }
+            }
+            dropped
+        }
     }
 
     suspend fun imageFiles(): Set<String> = dao.iconFiles().toSet()

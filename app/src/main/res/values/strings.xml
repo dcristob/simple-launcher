@@ -109,6 +109,8 @@
     <string name="settings_label_shown">Shown · %1$d sp</string>
     <string name="settings_color_default">Default</string>
     <string name="settings_color_hex">Hex colour (#RRGGBB or #AARRGGBB)</string>
+    <!-- A setting's value followed by a note about it, e.g. "Circle · Applies to adaptive icons". -->
+    <string name="settings_summary_join">%1$s · %2$s</string>
     <string name="settings_percent">%1$d %%</string>
     <string name="settings_sp">%1$d sp</string>
     <string name="settings_hidden_apps">Hidden apps</string>

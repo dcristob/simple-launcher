@@ -28,7 +28,7 @@ fun IconSettingsScreen(icons: IconSettings, packs: List<IconPackInfo>?, onChange
         item {
             SettingRow(
                 stringResource(R.string.settings_icon_shape),
-                stringResource(shapeName(icons.shape)) + " · " + stringResource(R.string.settings_icon_shape_summary),
+                stringResource(R.string.settings_summary_join, stringResource(shapeName(icons.shape)), stringResource(R.string.settings_icon_shape_summary)),
                 onClick = { dialog = DIALOG_SHAPE },
             )
         }
@@ -38,7 +38,7 @@ fun IconSettingsScreen(icons: IconSettings, packs: List<IconPackInfo>?, onChange
                 value = icons.sizePercent,
                 range = IconSettings.MIN_SIZE..IconSettings.MAX_SIZE,
                 step = 5,
-                format = { "$it %" },
+                format = R.string.settings_percent,
                 onChange = { onChange(icons.copy(sizePercent = it)) },
             )
         }

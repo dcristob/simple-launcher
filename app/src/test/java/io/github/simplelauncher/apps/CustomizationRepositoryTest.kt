@@ -1,6 +1,7 @@
 package io.github.simplelauncher.apps
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.simplelauncher.layout.AppPresence
 import io.github.simplelauncher.layout.db.LauncherDatabase
 import io.github.simplelauncher.layout.inMemoryDb
 import io.github.simplelauncher.layout.key
@@ -82,5 +83,38 @@ class CustomizationRepositoryTest {
         repo.setIcon(key("y"), IconOverride.Pack("p", "d"))
         assertEquals(setOf("b.png"), repo.imageFiles())
         assertTrue(repo.imageFiles().none { it.isEmpty() })
+    }
+
+    @Test fun reconcileDeletesMissingAndReturnsFiles() = runTest {
+        repo.setIcon(key("gone"), IconOverride.Image("g.png"))
+        repo.setHidden(key("gone", 10), true)
+        repo.setLabel(key("here"), "Here")
+        val files = repo.reconcile { if (it.packageName == "gone") AppPresence.Missing else AppPresence.Present }
+        assertEquals(listOf("g.png"), files)
+        assertEquals(setOf(key("here")), all().keys)
+    }
+
+    @Test fun reconcileKeepsUnknown() = runTest {
+        repo.setHidden(key("paused", 10), true)
+        assertEquals(emptyList<String>(), repo.reconcile { AppPresence.Unknown })
+        assertEquals(setOf(key("paused", 10)), all().keys)
+    }
+
+    @Test fun reconcileFollowsMovedActivity() = runTest {
+        val old = AppKey("m", "m.Old", 0)
+        val new = AppKey("m", "m.New", 0)
+        repo.setLabel(old, "Mine")
+        repo.setIcon(old, IconOverride.Image("m.png"))
+        assertEquals(emptyList<String>(), repo.reconcile { if (it == old) AppPresence.Moved(new) else AppPresence.Present })
+        assertEquals(mapOf(new to AppCustomization(new, "Mine", IconOverride.Image("m.png"))), all())
+    }
+
+    @Test fun reconcileMovedOntoCustomizedKeepsTarget() = runTest {
+        val old = AppKey("m", "m.Old", 0)
+        val new = AppKey("m", "m.New", 0)
+        repo.setIcon(old, IconOverride.Image("old.png"))
+        repo.setLabel(new, "Kept")
+        assertEquals(listOf("old.png"), repo.reconcile { if (it == old) AppPresence.Moved(new) else AppPresence.Present })
+        assertEquals(mapOf(new to AppCustomization(new, "Kept")), all())
     }
 }

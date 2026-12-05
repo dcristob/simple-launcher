@@ -2,12 +2,13 @@ package io.github.simplelauncher.apps
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import androidx.core.graphics.scale
+import android.graphics.Matrix
+import android.media.ExifInterface
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.InputStream
 import java.util.UUID
-import kotlin.math.max
-import kotlin.math.roundToInt
+import kotlin.math.min
 
 /**
  * Icons the user picked from their images, kept as PNGs in [dir] (app-private, so a backup can zip
@@ -15,22 +16,24 @@ import kotlin.math.roundToInt
  */
 class CustomIconFiles(private val dir: File) {
 
-    /** Saves the image in [input], downscaled to at most [MAX_PX]; its file name, or null if it isn't an image. */
+    /**
+     * Saves the image in [input] as a square PNG of at most [MAX_PX]: turned upright by its EXIF
+     * orientation (camera photos), and cut to its centre square so it isn't squashed into the icon.
+     * Its file name, or null if it isn't an image.
+     */
     fun import(input: InputStream): String? {
         val bytes = runCatching { input.use { it.readBytes() } }.getOrNull() ?: return null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
-        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_PX) sample *= 2
+        while (min(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_PX) sample *= 2
         val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
             ?: return null
-        val factor = MAX_PX.toFloat() / max(decoded.width, decoded.height)
-        val bitmap = if (factor < 1f) {
-            decoded.scale((decoded.width * factor).roundToInt().coerceAtLeast(1), (decoded.height * factor).roundToInt().coerceAtLeast(1))
-        } else {
-            decoded
-        }
+        val side = min(decoded.width, decoded.height)
+        val out = min(side, MAX_PX)
+        val matrix = orientation(bytes).apply { postScale(out.toFloat() / side, out.toFloat() / side) }
+        val bitmap = Bitmap.createBitmap(decoded, (decoded.width - side) / 2, (decoded.height - side) / 2, side, side, matrix, true)
         dir.mkdirs()
         val name = "${UUID.randomUUID()}.png"
         val ok = runCatching { File(dir, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }.getOrDefault(false)
@@ -54,6 +57,23 @@ class CustomIconFiles(private val dir: File) {
     /** Deletes every file not in [keep] (left behind by a crash between saving and storing). */
     fun sweep(keep: Set<String>) {
         dir.listFiles()?.forEach { if (it.name !in keep) it.delete() }
+    }
+
+    /** The rotation or flip a JPEG's EXIF orientation asks for; identity when there is none. */
+    private fun orientation(bytes: ByteArray): Matrix {
+        val m = Matrix()
+        val o = runCatching { ExifInterface(ByteArrayInputStream(bytes)).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) }
+            .getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        when (o) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> m.setRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.setScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> { m.setRotate(90f); m.postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_90 -> m.setRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> { m.setRotate(-90f); m.postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_270 -> m.setRotate(-90f)
+        }
+        return m
     }
 
     private companion object {

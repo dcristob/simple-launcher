@@ -11,6 +11,9 @@ interface CustomizationDao {
     @Query("SELECT * FROM app_customizations")
     fun observeAll(): Flow<List<AppCustomizationEntity>>
 
+    @Query("SELECT * FROM app_customizations")
+    suspend fun allRows(): List<AppCustomizationEntity>
+
     @Query("SELECT * FROM app_customizations WHERE appKey = :appKey")
     suspend fun get(appKey: String): AppCustomizationEntity?
 

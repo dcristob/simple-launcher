@@ -16,12 +16,18 @@ data class IconPackInfo(val packageName: String, val label: String)
  * Installed ADW/Nova-standard icon packs. A pack's `appfilter.xml` is parsed once and kept until
  * [invalidate] (its package changed). Every call tolerates a pack that vanished or is broken.
  */
-class IconPacks(context: Context) : IconPackSource {
+class IconPacks(
+    context: Context,
+    /** Reads a pack's mappings; replaceable in tests. */
+    private val load: ((String) -> AppFilter?)? = null,
+) : IconPackSource {
 
     private val pm = context.packageManager
     private val densityDpi = context.resources.displayMetrics.densityDpi
     private val filters = ConcurrentHashMap<String, AppFilter>()
     private val locks = ConcurrentHashMap<String, Any>()
+    /** Bumped by [invalidate], so a read that was running when the pack changed isn't kept. */
+    private val generations = ConcurrentHashMap<String, Int>()
 
     /** Packs declaring either standard action, once each, sorted by name. Blocking. */
     fun installed(): List<IconPackInfo> {
@@ -42,11 +48,17 @@ class IconPacks(context: Context) : IconPackSource {
         filters[packageName]?.let { return it }
         val lock = locks.computeIfAbsent(packageName) { Any() }
         return synchronized(lock) {
-            filters[packageName] ?: loadFilter(packageName)?.also { filters[packageName] = it }
+            filters[packageName]?.let { return it }
+            val generation = generations[packageName] ?: 0
+            val read = (load ?: ::loadFilter)(packageName) ?: return null
+            // Kept only if the pack didn't change while it was being read; this caller still gets it.
+            if ((generations[packageName] ?: 0) == generation) filters[packageName] = read
+            read
         }
     }
 
     override fun invalidate(packageName: String) {
+        generations.merge(packageName, 1, Int::plus)
         filters.remove(packageName)
     }
 

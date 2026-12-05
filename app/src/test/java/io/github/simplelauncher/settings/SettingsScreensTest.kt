@@ -1,5 +1,6 @@
 package io.github.simplelauncher.settings
 
+import io.github.simplelauncher.R
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -61,8 +62,9 @@ class SettingsScreensTest {
     @Test fun sizeSliderSteps() {
         val values = mutableListOf<Int>()
         rule.setContent {
-            SliderRow(title = "Size", value = 100, range = 50..150, step = 5, format = { "$it %" }, onChange = { values += it })
+            SliderRow(title = "Size", value = 100, range = 50..150, step = 5, format = R.string.settings_percent, onChange = { values += it })
         }
+        rule.onNodeWithText("100 %").assertExists()
         rule.onNodeWithTag(SLIDER_TAG).performSemanticsAction(SemanticsActions.SetProgress) { it(122f) }
         assertEquals(120, values.last())
     }

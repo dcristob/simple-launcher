@@ -48,7 +48,8 @@ class IconCacheTest {
             loads[key] = (loads[key] ?: 0) + 1
             return ColorDrawable(Color.RED)
         }
-        override fun badge(bitmap: Bitmap, key: AppKey) = bitmap
+        val badged = mutableListOf<AppKey>()
+        override fun badge(bitmap: Bitmap, key: AppKey) = bitmap.also { badged += key }
     }
 
     private val packs = FakePacks()
@@ -107,6 +108,38 @@ class IconCacheTest {
         cache.onPackageChanged("g")
         assertEquals(listOf("g"), packs.invalidated)
         assertEquals(1, cache.version.value)
+    }
+
+    /** A pack read earlier (selected before, or browsed in Edit) is re-read after it updates. */
+    @Test fun unusedPackChangeForgetsItsMappings() = runTest {
+        val cache = cache()
+        cache.get(k1)
+        cache.onPackageChanged("other.pack")
+        assertEquals(listOf("other.pack"), packs.invalidated)
+        cache.get(k1)
+        assertEquals(1, system.loads[k1])
+    }
+
+    /** A work-profile twin keeps its badge whether its icon comes from a pack, an image or the system. */
+    @Test fun everySourceIsBadged() = runTest {
+        val work = AppKey("com.a", "com.a.Main", 10)
+        val image = AppKey("com.b", "com.b.Main", 10)
+        val plain = AppKey("com.c", "com.c.Main", 10)
+        packs.filters["g"] = AppFilter(mapOf("com.a/com.a.Main" to "a"), emptyList(), null, null, 1f)
+        packs.drawables["g" to "a"] = ColorDrawable(Color.GREEN)
+        settings.value = IconSettings(pack = "g")
+        val dir = java.nio.file.Files.createTempDirectory("icons").toFile()
+        val files = io.github.simplelauncher.apps.CustomIconFiles(dir)
+        val bmp = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLUE) }
+        val name = files.import(java.io.ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray().inputStream())!!
+        overrides.value = mapOf(image to AppCustomization(image, icon = IconOverride.Image(name)))
+        val cache = IconCache(1f, packs, files, settings, overrides, backgroundScope, system).also { runCurrent() }
+        cache.get(work)
+        cache.get(image)
+        cache.get(plain)
+        assertEquals(listOf(work, image, plain), system.badged)
+        assertEquals(setOf(plain), system.loads.keys)
+        dir.deleteRecursively()
     }
 
     @Test fun missingDrawableFallsThrough() = runTest {
