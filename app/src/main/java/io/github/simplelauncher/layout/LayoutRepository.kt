@@ -12,10 +12,19 @@ import io.github.simplelauncher.widget.NewWidget
 import io.github.simplelauncher.widget.WidgetProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /** The home layout. Every mutation is one transaction, so a crash never leaves a half-applied change. */
-class LayoutRepository(private val db: LauncherDatabase, private val config: LayoutConfig = LayoutConfig()) {
+class LayoutRepository(private val db: LauncherDatabase, private val configs: Flow<LayoutConfig?>) {
+
+    /** A layout with a fixed grid (tests, and code that never changes it). */
+    constructor(db: LauncherDatabase, config: LayoutConfig = LayoutConfig()) : this(db, flowOf(config))
+
+    /** The grid in force; operations wait for it (it is null until the settings are read). */
+    private suspend fun config(): LayoutConfig = configs.filterNotNull().first()
 
     private val dao = db.layoutDao()
 
@@ -35,43 +44,49 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
      * longer exists), or with a null [target] in the first free area of [preferredPage], then later
      * pages, then earlier ones, else on a new page.
      */
-    suspend fun addWidget(widget: NewWidget, target: DropTarget?, preferredPage: Int): Boolean = db.withTransaction {
-        val items = currentItems()
-        val pages = currentPageCount()
-        if (target != null) {
-            if (target.container != Container.DESKTOP || target.page !in 0..pages) return@withTransaction false
-            when (val plan = GridLogic.planDrop(items, null, target, config, span = widget.span)) {
-                is DropPlan.Place -> Unit
-                is DropPlan.PlaceAndDisplace -> applyMoves(plan.moves, target)
-                else -> return@withTransaction false
-            }
-            if (target.page == pages) dao.putMeta(LayoutMetaEntity(pageCount = pages + 1))
-            insertWidget(widget, target.page, target.cell)
-        } else {
-            val order = (preferredPage until pages) + (0 until minOf(preferredPage, pages))
-            val spot = order.firstNotNullOfOrNull { page -> GridLogic.firstFreeArea(items, page, widget.span, config)?.let { page to it } }
-            if (spot != null) {
-                insertWidget(widget, spot.first, spot.second)
+    suspend fun addWidget(widget: NewWidget, target: DropTarget?, preferredPage: Int): Boolean {
+        val config = config()
+        return db.withTransaction {
+            val items = currentItems()
+            val pages = currentPageCount()
+            if (target != null) {
+                if (target.container != Container.DESKTOP || target.page !in 0..pages) return@withTransaction false
+                when (val plan = GridLogic.planDrop(items, null, target, config, span = widget.span)) {
+                    is DropPlan.Place -> Unit
+                    is DropPlan.PlaceAndDisplace -> applyMoves(plan.moves, target)
+                    else -> return@withTransaction false
+                }
+                if (target.page == pages) dao.putMeta(LayoutMetaEntity(pageCount = pages + 1))
+                insertWidget(widget, target.page, target.cell)
             } else {
-                val cell = GridLogic.firstFreeArea(emptyList(), 0, widget.span, config) ?: return@withTransaction false
-                dao.putMeta(LayoutMetaEntity(pageCount = pages + 1))
-                insertWidget(widget, pages, cell)
+                val order = (preferredPage until pages) + (0 until minOf(preferredPage, pages))
+                val spot = order.firstNotNullOfOrNull { page -> GridLogic.firstFreeArea(items, page, widget.span, config)?.let { page to it } }
+                if (spot != null) {
+                    insertWidget(widget, spot.first, spot.second)
+                } else {
+                    val cell = GridLogic.firstFreeArea(emptyList(), 0, widget.span, config) ?: return@withTransaction false
+                    dao.putMeta(LayoutMetaEntity(pageCount = pages + 1))
+                    insertWidget(widget, pages, cell)
+                }
             }
+            tidyInTx()
+            true
         }
-        tidyInTx()
-        true
     }
 
     /** Resizes (and moves) widget [id] to [area]; items in the way reflow. False if they can't. */
-    suspend fun resizeWidget(id: Long, area: Area): Boolean = db.withTransaction {
-        val widget = currentItems().firstOrNull { it.id == id && it.content is ItemContent.Widget } ?: return@withTransaction false
-        when (val plan = GridLogic.planResize(currentItems(), id, area, config)) {
-            is DropPlan.Place -> Unit
-            is DropPlan.PlaceAndDisplace -> applyMoves(plan.moves, DropTarget(Container.DESKTOP, widget.page, Cell(area.x, area.y)))
-            else -> return@withTransaction false
+    suspend fun resizeWidget(id: Long, area: Area): Boolean {
+        val config = config()
+        return db.withTransaction {
+            val widget = currentItems().firstOrNull { it.id == id && it.content is ItemContent.Widget } ?: return@withTransaction false
+            when (val plan = GridLogic.planResize(currentItems(), id, area, config)) {
+                is DropPlan.Place -> Unit
+                is DropPlan.PlaceAndDisplace -> applyMoves(plan.moves, DropTarget(Container.DESKTOP, widget.page, Cell(area.x, area.y)))
+                else -> return@withTransaction false
+            }
+            dao.setArea(id, area.x, area.y, area.spanX, area.spanY)
+            true
         }
-        dao.setArea(id, area.x, area.y, area.spanX, area.spanY)
-        true
     }
 
     /** Gives a widget row (a "Tap to set up" placeholder) a newly bound host ID. False if the row is gone. */
@@ -82,18 +97,21 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
     }
 
     /** Puts [app] in the first free cell: [preferredPage], then later pages, then earlier ones, else a new page. */
-    suspend fun addApp(app: AppKey, preferredPage: Int): Boolean = db.withTransaction {
-        val items = currentItems()
-        val pages = currentPageCount()
-        val order = (preferredPage until pages) + (0 until minOf(preferredPage, pages))
-        for (page in order) {
-            val cell = GridLogic.firstFree(items, Container.DESKTOP, page, config) ?: continue
-            insert(app, DropTarget(Container.DESKTOP, page, cell))
-            return@withTransaction true
+    suspend fun addApp(app: AppKey, preferredPage: Int): Boolean {
+        val config = config()
+        return db.withTransaction {
+            val items = currentItems()
+            val pages = currentPageCount()
+            val order = (preferredPage until pages) + (0 until minOf(preferredPage, pages))
+            for (page in order) {
+                val cell = GridLogic.firstFree(items, Container.DESKTOP, page, config) ?: continue
+                insert(app, DropTarget(Container.DESKTOP, page, cell))
+                return@withTransaction true
+            }
+            dao.putMeta(LayoutMetaEntity(pageCount = pages + 1))
+            insert(app, DropTarget(Container.DESKTOP, pages, Cell(0, 0)))
+            true
         }
-        dao.putMeta(LayoutMetaEntity(pageCount = pages + 1))
-        insert(app, DropTarget(Container.DESKTOP, pages, Cell(0, 0)))
-        true
     }
 
     /**
@@ -102,48 +120,50 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
      * with the app it lands on, or joins the folder it lands on. A target page equal to the page
      * count means "a new page to the right". Returns false if rejected.
      */
-    suspend fun drop(draggedId: Long?, app: AppKey?, target: DropTarget, center: Boolean = false): Boolean =
-        db.withTransaction {
-            if (draggedId == null && app == null) return@withTransaction false
-            val pages = currentPageCount()
-            if (target.container == Container.DESKTOP && target.page !in 0..pages) return@withTransaction false
-            val rows = dao.allItems()
-            val dragged = draggedId?.let { id -> rows.firstOrNull { it.id == id } ?: return@withTransaction false }
-            when (val plan = GridLogic.planDrop(currentItems(), draggedId, target, config, center)) {
-                DropPlan.Reject -> return@withTransaction false
-                is DropPlan.Place -> placeTopLevel(draggedId, app, target, pages)
-                is DropPlan.PlaceAndDisplace -> {
-                    applyMoves(plan.moves, target)
-                    placeTopLevel(draggedId, app, target, pages)
+    suspend fun drop(draggedId: Long?, app: AppKey?, target: DropTarget, center: Boolean = false): Boolean {
+        val config = config()
+        return db.withTransaction {
+                if (draggedId == null && app == null) return@withTransaction false
+                val pages = currentPageCount()
+                if (target.container == Container.DESKTOP && target.page !in 0..pages) return@withTransaction false
+                val rows = dao.allItems()
+                val dragged = draggedId?.let { id -> rows.firstOrNull { it.id == id } ?: return@withTransaction false }
+                when (val plan = GridLogic.planDrop(currentItems(), draggedId, target, config, center)) {
+                    DropPlan.Reject -> return@withTransaction false
+                    is DropPlan.Place -> placeTopLevel(draggedId, app, target, pages)
+                    is DropPlan.PlaceAndDisplace -> {
+                        applyMoves(plan.moves, target)
+                        placeTopLevel(draggedId, app, target, pages)
+                    }
+                    is DropPlan.CreateFolder -> {
+                        val occupant = rows.first { it.id == plan.occupantId }
+                        val folderId = dao.insert(
+                            HomeItemEntity(
+                                container = occupant.container,
+                                page = occupant.page,
+                                x = occupant.x,
+                                y = occupant.y,
+                                kind = HomeItemEntity.KIND_FOLDER,
+                                appKey = null,
+                                packageName = null,
+                                userSerial = null,
+                            ),
+                        )
+                        dao.insertFolder(FolderEntity(folderId, "", SWIPE_FIRST_APP, null, false))
+                        putInFolder(occupant.id, folderId, 0)
+                        putInFolder(draggedId ?: insert(app!!, target), folderId, 1)
+                    }
+                    is DropPlan.AddToFolder -> {
+                        // Dropping an app back on its own folder changes nothing.
+                        if (dragged?.folderId == plan.folderId) return@withTransaction true
+                        val size = rows.count { it.container == Container.FOLDER.name && it.folderId == plan.folderId }
+                        putInFolder(draggedId ?: insert(app!!, target), plan.folderId, size)
+                    }
                 }
-                is DropPlan.CreateFolder -> {
-                    val occupant = rows.first { it.id == plan.occupantId }
-                    val folderId = dao.insert(
-                        HomeItemEntity(
-                            container = occupant.container,
-                            page = occupant.page,
-                            x = occupant.x,
-                            y = occupant.y,
-                            kind = HomeItemEntity.KIND_FOLDER,
-                            appKey = null,
-                            packageName = null,
-                            userSerial = null,
-                        ),
-                    )
-                    dao.insertFolder(FolderEntity(folderId, "", SWIPE_FIRST_APP, null, false))
-                    putInFolder(occupant.id, folderId, 0)
-                    putInFolder(draggedId ?: insert(app!!, target), folderId, 1)
-                }
-                is DropPlan.AddToFolder -> {
-                    // Dropping an app back on its own folder changes nothing.
-                    if (dragged?.folderId == plan.folderId) return@withTransaction true
-                    val size = rows.count { it.container == Container.FOLDER.name && it.folderId == plan.folderId }
-                    putInFolder(draggedId ?: insert(app!!, target), plan.folderId, size)
-                }
+                tidyInTx()
+                true
             }
-            tidyInTx()
-            true
-        }
+    }
 
     /**
      * Moves [entryId] right after [afterEntryId] in its folder, or to the front when it is null.
@@ -222,6 +242,21 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
             }
             tidyInTx()
         }
+    }
+
+    /**
+     * Fits every home and dock item into [config] ([LayoutFit]): nothing is deleted; what doesn't fit
+     * moves, spilling onto new pages, and dock overflow goes to [homePage]. One transaction.
+     */
+    suspend fun fitTo(config: LayoutConfig, homePage: Int = 0) = db.withTransaction {
+        val pages = currentPageCount()
+        val plan = LayoutFit.plan(currentItems(), pages, config, homePage)
+        for (c in plan.changes) {
+            dao.move(c.id, c.container.name, c.page, c.x, c.y)
+            dao.setArea(c.id, c.x, c.y, c.spanX, c.spanY)
+        }
+        if (plan.pageCount != pages) dao.putMeta(LayoutMetaEntity(pageCount = plan.pageCount))
+        tidyInTx()
     }
 
     suspend fun trimEmptyTrailingPages() = db.withTransaction { trimEmptyTrailingPagesInTx() }

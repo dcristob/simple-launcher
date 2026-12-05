@@ -15,7 +15,9 @@ import io.github.simplelauncher.icons.IconPacks
 import kotlinx.coroutines.flow.map
 import io.github.simplelauncher.launch.AppActions
 import io.github.simplelauncher.layout.LayoutCleaner
+import io.github.simplelauncher.layout.LayoutConfig
 import io.github.simplelauncher.layout.LayoutRepository
+import io.github.simplelauncher.layout.LayoutSettingsWriter
 import io.github.simplelauncher.layout.db.ALL_MIGRATIONS
 import io.github.simplelauncher.layout.db.LauncherDatabase
 import androidx.datastore.preferences.preferencesDataStoreFile
@@ -34,6 +36,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -49,7 +53,6 @@ class AppContainer(context: Context) {
         Room.databaseBuilder(context, LauncherDatabase::class.java, "launcher.db")
             .addMigrations(*ALL_MIGRATIONS)
             .build()
-    val layoutRepository = LayoutRepository(database)
     val customizations = CustomizationRepository(database)
     val appRepository = AppRepository(appSource, appScope, Dispatchers.IO, customizations.all)
     val iconFiles = CustomIconFiles(File(context.filesDir, "icons"))
@@ -60,6 +63,14 @@ class AppContainer(context: Context) {
             context.preferencesDataStoreFile("settings")
         },
     )
+
+    /** The home grid and dock size; null until the settings have been read (layout writes wait for it). */
+    val layoutConfig: StateFlow<LayoutConfig?> =
+        settings.appearance.map { it.layout }.stateIn(appScope, SharingStarted.Eagerly, null)
+    val layoutRepository = LayoutRepository(database, layoutConfig)
+
+    /** Grid and dock size changes: they move items, so they go through here, one at a time. */
+    val layoutSettings = LayoutSettingsWriter(layoutRepository, settings) { appearance.value.general.defaultPage }
     val gestureBindings: StateFlow<GestureBindings> =
         settings.gestures.stateIn(appScope, SharingStarted.Eagerly, GestureBindings.DEFAULT)
 
@@ -83,6 +94,11 @@ class AppContainer(context: Context) {
     val widgets = AndroidWidgets(context, widgetHost) { cellSize.value }
 
     init {
+        appScope.launch {
+            // Repairs a layout that doesn't fit the stored grid (a crash between fitting and saving, a restore).
+            val config = layoutConfig.filterNotNull().first()
+            runCatching { layoutRepository.fitTo(config, settings.appearance.first().general.defaultPage) }
+        }
         LayoutCleaner(
             appSource,
             layoutRepository,
