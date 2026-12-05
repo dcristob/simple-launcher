@@ -10,9 +10,9 @@ Simple Launcher exists because a long-time favourite launcher was sold and start
 |---|---|
 | App drawer with instant, accent-insensitive search | ✅ Milestone 1 |
 | Long-press menu: app shortcuts, app info, uninstall | ✅ Milestone 1 |
-| Home screen pages with a configurable grid, drag & drop | 🚧 Milestone 2 |
-| Dock with folders | 🚧 Milestone 2–3 |
-| Folders with swipe gestures (swipe up to launch, cover mode) | 🚧 Milestone 3 |
+| Home screen pages with a configurable grid, drag & drop | ✅ Milestone 2 |
+| Dock with folders | ✅ Milestones 2–3 |
+| Folders with swipe gestures (swipe up to launch, cover mode) | ✅ Milestone 3 |
 | Global gestures (double-tap to lock, swipe up/down, pinch, …) | 🚧 Milestone 4 |
 | Widgets with resizing | 🚧 Milestone 5 |
 | Icon packs, label, dock, drawer and folder styling | 🚧 Milestone 6 |
