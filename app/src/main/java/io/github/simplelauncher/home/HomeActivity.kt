@@ -193,7 +193,7 @@ class HomeActivity : ComponentActivity() {
         }
         setContent {
             val themeSettings by container.appearance.collectAsStateWithLifecycle()
-            LauncherTheme(themeSettings.general) {
+            LauncherTheme(themeSettings.general, systemBars = false) {
                 // Nothing until the settings are read, so the first frame never shows the default grid.
                 val settingsLoaded by container.settingsLoaded.collectAsStateWithLifecycle()
                 SettingsGate(settingsLoaded) {
