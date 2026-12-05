@@ -28,6 +28,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -42,7 +43,9 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.simplelauncher.R
 import io.github.simplelauncher.drag.DragController
+import io.github.simplelauncher.drag.DropResult
 import io.github.simplelauncher.drag.LocalDragController
+import io.github.simplelauncher.layout.Container
 import io.github.simplelauncher.drawer.DrawerScreen
 import io.github.simplelauncher.drawer.DrawerViewModel
 import kotlinx.coroutines.launch
@@ -58,18 +61,28 @@ class HomeActivity : ComponentActivity() {
         setContent {
             LauncherTheme {
                 val dragController = remember { DragController() }
-                SideEffect {
-                    dragController.onDrop = { subject, result ->
-                        homeViewModel.onDrop(subject, result) {
-                            Toast.makeText(this@HomeActivity, R.string.drop_no_room, Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
+
                 // DRAGGING_OUT is never restored: a drag can't survive recreation.
                 var drawerState by rememberSaveable(stateSaver = DrawerStateSaver) { mutableStateOf(DrawerState.CLOSED) }
                 val drawerOpen = drawerState == DrawerState.OPEN
                 val pageCount by homeViewModel.pageCount.collectAsStateWithLifecycle()
-                val pagerState = rememberPagerState { pageCount + if (dragController.isDragging) 1 else 0 }
+                // Keeps the page an item was dropped on until the stored page count includes it.
+                var holdPages by remember { mutableIntStateOf(0) }
+                LaunchedEffect(pageCount) { if (pageCount >= holdPages) holdPages = 0 }
+                val pagerState = rememberPagerState { pagerPageCount(pageCount, dragController.isDragging, holdPages) }
+                // Set when a drag leaves the drawer, so the drawer stays invisible while it closes.
+                var drawerHiddenByDrag by remember { mutableStateOf(false) }
+                SideEffect {
+                    dragController.onDrop = { subject, result ->
+                        if (result is DropResult.OnCell && result.target.container == Container.DESKTOP) {
+                            holdPages = result.target.page + 1
+                        }
+                        homeViewModel.onDrop(subject, result) {
+                            holdPages = 0
+                            Toast.makeText(this@HomeActivity, R.string.drop_no_room, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
                 val scope = rememberCoroutineScope()
                 val closeDrawer = {
                     drawerState = DrawerState.CLOSED
@@ -109,7 +122,10 @@ class HomeActivity : ComponentActivity() {
                         HomeScreen(
                             viewModel = homeViewModel,
                             pagerState = pagerState,
-                            onOpenDrawer = { drawerState = DrawerState.OPEN },
+                            onOpenDrawer = {
+                                drawerHiddenByDrag = false
+                                drawerState = DrawerState.OPEN
+                            },
                         )
                         AnimatedVisibility(
                             visible = drawerState != DrawerState.CLOSED,
@@ -119,14 +135,17 @@ class HomeActivity : ComponentActivity() {
                             DrawerScreen(
                                 viewModel = drawerViewModel,
                                 onClose = closeDrawer,
-                                onDragOut = { drawerState = DrawerState.DRAGGING_OUT },
+                                onDragOut = {
+                                    drawerHiddenByDrag = true
+                                    drawerState = DrawerState.DRAGGING_OUT
+                                },
                                 onAddToHome = { key ->
                                     homeViewModel.addToHome(key, dragController.currentPage)
                                     closeDrawer()
                                     Toast.makeText(this@HomeActivity, R.string.added_to_home, Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.graphicsLayer {
-                                    alpha = if (drawerState == DrawerState.DRAGGING_OUT) 0f else 1f
+                                    alpha = if (drawerHiddenByDrag) 0f else 1f
                                 },
                             )
                         }
