@@ -28,7 +28,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.lifecycle.Lifecycle
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -178,8 +177,7 @@ class HomeActivity : ComponentActivity() {
                 DisposableEffect(Unit) {
                     val listener = Consumer<Intent> { intent ->
                         if (!intent.hasCategory(Intent.CATEGORY_HOME)) return@Consumer
-                        // onNewIntent arrives before onResume when coming back from another app.
-                        val alreadyHome = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+                        val alreadyHome = isAlreadyHome(hasWindowFocus(), intent.flags)
                         dragController.cancel()
                         when (homeIntentAction(currentDialogOpen, currentDrawerOpen, currentFolderOpen, alreadyHome)) {
                             HomeAction.CLOSE_DIALOG -> {

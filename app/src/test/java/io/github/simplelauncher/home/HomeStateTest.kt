@@ -1,6 +1,9 @@
 package io.github.simplelauncher.home
 
+import android.content.Intent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HomeStateTest {
@@ -16,6 +19,13 @@ class HomeStateTest {
 
     @Test fun homeFromAnotherAppClosesDialog() =
         assertEquals(HomeAction.CLOSE_DIALOG, homeIntentAction(dialogOpen = true, drawerOpen = false, folderOpen = false, alreadyHome = false))
+
+    @Test fun focusedHomeIsAlreadyHome() = assertTrue(isAlreadyHome(hasWindowFocus = true, intentFlags = 0x10000100))
+
+    @Test fun unfocusedHomeIsNotAlreadyHome() = assertFalse(isAlreadyHome(hasWindowFocus = false, intentFlags = 0x10000100))
+
+    @Test fun broughtToFrontIsNotAlreadyHome() =
+        assertFalse(isAlreadyHome(hasWindowFocus = true, intentFlags = Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT))
 
     @Test fun homeFromAnotherAppKeepsPage() =
         assertEquals(HomeAction.NONE, homeIntentAction(dialogOpen = false, drawerOpen = false, folderOpen = false, alreadyHome = false))

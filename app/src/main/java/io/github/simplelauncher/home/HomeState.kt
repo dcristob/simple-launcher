@@ -1,5 +1,6 @@
 package io.github.simplelauncher.home
 
+import android.content.Intent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -18,6 +19,13 @@ fun homeIntentAction(dialogOpen: Boolean, drawerOpen: Boolean, folderOpen: Boole
     alreadyHome -> HomeAction.HOME_GESTURE
     else -> HomeAction.NONE
 }
+
+/**
+ * Whether a Home intent found us already on the home screen (as Launcher3 decides it). The activity's
+ * lifecycle can't tell: Android pauses it before delivering the intent even when it's in front.
+ */
+fun isAlreadyHome(hasWindowFocus: Boolean, intentFlags: Int): Boolean =
+    hasWindowFocus && intentFlags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT == 0
 
 /**
  * Keeps a just-created page in the pager after a drop onto the spare page, until the stored page
