@@ -13,7 +13,7 @@ Simple Launcher exists because a long-time favourite launcher was sold and start
 | Home screen pages with a configurable grid, drag & drop | ✅ Milestone 2 |
 | Dock with folders | ✅ Milestones 2–3 |
 | Folders with swipe gestures (swipe up to launch, cover mode) | ✅ Milestone 3 |
-| Global gestures (double-tap to lock, swipe up/down, pinch, …) | 🚧 Milestone 4 |
+| Global gestures (double-tap to lock, swipe up/down, two-finger swipes, pinch, Home) | ✅ Milestone 4 |
 | Widgets with resizing | 🚧 Milestone 5 |
 | Icon packs, label, dock, drawer and folder styling | 🚧 Milestone 6 |
 | Backup & restore | 🚧 Milestone 7 |
@@ -22,6 +22,11 @@ Simple Launcher exists because a long-time favourite launcher was sold and start
 ## Privacy
 
 **No internet permission, no ads, no analytics, no tracking — ever.** The app cannot talk to the network: it does not request the `INTERNET` permission, and CI fails any change that adds it. Everything stays on your device.
+
+### Permissions
+
+- **Accessibility service (optional).** Turn it on to lock the screen, open quick settings or show recent apps from a gesture. It only performs those system actions: it receives no accessibility events and can't read the screen or what you type. Locking this way is a normal lock, so fingerprint and face unlock keep working. No Device Admin is used.
+- **Expand status bar.** Lets swipe down open notifications (and quick settings) even when the accessibility service is off.
 
 ## Building
 
@@ -38,6 +43,8 @@ Then press Home on your phone and pick **Simple Launcher**, or make it the defau
 ```sh
 adb shell cmd role add-role-holder android.app.role.HOME io.github.simplelauncher
 ```
+
+Settings are in the drawer as **Launcher settings**, or long-press an empty spot on the home screen.
 
 To go back to your previous launcher, choose it in *Settings → Apps → Default apps → Home app*.
 
