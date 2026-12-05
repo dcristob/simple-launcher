@@ -18,11 +18,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -39,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.saveable.Saver
-import androidx.compose.ui.platform.LocalContext
 import androidx.core.util.Consumer
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,6 +48,7 @@ import io.github.simplelauncher.drag.RemoveTarget
 import io.github.simplelauncher.folder.FolderEditDialog
 import io.github.simplelauncher.folder.FolderPanel
 import io.github.simplelauncher.layout.ItemContent
+import io.github.simplelauncher.ui.LauncherTheme
 import io.github.simplelauncher.ui.appContainer
 import io.github.simplelauncher.drag.DragController
 import io.github.simplelauncher.drag.DropResult
@@ -257,16 +252,3 @@ private val DrawerStateSaver = Saver<DrawerState, String>(
     save = { (if (it == DrawerState.DRAGGING_OUT) DrawerState.CLOSED else it).name },
     restore = { DrawerState.valueOf(it) },
 )
-
-@Composable
-private fun LauncherTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val context = LocalContext.current
-    val scheme = when {
-        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S ->
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> darkColorScheme()
-        else -> lightColorScheme()
-    }
-    MaterialTheme(colorScheme = scheme, content = content)
-}
