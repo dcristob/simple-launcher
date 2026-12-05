@@ -17,6 +17,7 @@ import io.github.simplelauncher.layout.db.LauncherDatabase
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import io.github.simplelauncher.gestures.GestureBindings
+import io.github.simplelauncher.settings.Appearance
 import io.github.simplelauncher.settings.SettingsRepository
 import io.github.simplelauncher.settings.settingsDataStore
 import io.github.simplelauncher.system.AndroidStatusBarPanels
@@ -58,6 +59,9 @@ class AppContainer(context: Context) {
     )
     val gestureBindings: StateFlow<GestureBindings> =
         settings.gestures.stateIn(appScope, SharingStarted.Eagerly, GestureBindings.DEFAULT)
+
+    /** Icon and label settings, applied live on home and in the drawer. */
+    val appearance: StateFlow<Appearance> = settings.appearance.stateIn(appScope, SharingStarted.Eagerly, Appearance())
     val systemActions = SystemActions({ LauncherAccessibilityService.instance }, AndroidStatusBarPanels(context))
 
     /** The home grid's cell size in dp, set by the home screen once measured. */

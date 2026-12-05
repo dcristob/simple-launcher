@@ -15,6 +15,14 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.mutablePreferencesOf
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 
 class SettingsRepositoryTest {
 
@@ -59,5 +67,51 @@ class SettingsRepositoryTest {
         repo.setGesture(Gesture.SWIPE_DOWN, LauncherAction.ExpandQuickSettings)
         assertEquals(LauncherAction.ExpandQuickSettings, repo.gestures.first()[Gesture.SWIPE_DOWN])
         job.cancelAndJoin()
+    }
+
+    @Test fun appearancePersists() = runTest {
+        val (repo, job) = open()
+        val icons = IconSettings("com.pack", IconShape.TEARDROP, 90)
+        val dock = LabelStyle(true, 10, 0xFFFF0000, false, 2)
+        repo.setIcons(icons)
+        repo.setLabelStyle(LabelArea.DOCK, dock)
+        job.cancelAndJoin()
+        val (again, job2) = open()
+        val a = again.appearance.first()
+        assertEquals(icons, a.icons)
+        assertEquals(dock, a.label(LabelArea.DOCK))
+        job2.cancelAndJoin()
+    }
+
+    @Test fun gesturesSurviveAppearanceWrites() = runTest {
+        val (repo, job) = open()
+        repo.setGesture(Gesture.DOUBLE_TAP, LauncherAction.None)
+        repo.setLabelStyle(LabelArea.HOME, LabelStyle(false, 12, null, true, 1))
+        assertEquals(LauncherAction.None, repo.gestures.first()[Gesture.DOUBLE_TAP])
+        job.cancelAndJoin()
+    }
+
+    /** A store whose first read fails, and whose writes always fail. */
+    private class FlakyStore(private val stored: Preferences) : DataStore<Preferences> {
+        var readFailures = 1
+        override val data: Flow<Preferences> = flow {
+            if (readFailures-- > 0) throw IOException("disk")
+            emit(stored)
+        }
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences = throw IOException("disk")
+    }
+
+    @Test fun readErrorDoesNotEndFlow() = runTest {
+        val stored = mutablePreferencesOf().also { AppearanceCodec.writeIcons(it, IconSettings("p", IconShape.CIRCLE, 100)) }
+        val repo = SettingsRepository(FlakyStore(stored))
+        val seen = repo.appearance.take(2).toList()
+        assertEquals(listOf(Appearance(), Appearance(icons = IconSettings("p", IconShape.CIRCLE, 100))), seen)
+    }
+
+    @Test fun writeErrorReturnsFalse() = runTest {
+        val repo = SettingsRepository(FlakyStore(mutablePreferencesOf()))
+        assertEquals(false, repo.setGesture(Gesture.DOUBLE_TAP, LauncherAction.None))
+        assertEquals(false, repo.setIcons(IconSettings(shape = IconShape.CIRCLE)))
+        assertEquals(false, repo.setLabelStyle(LabelArea.HOME, LabelStyle.defaultFor(LabelArea.DOCK)))
     }
 }
