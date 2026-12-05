@@ -146,7 +146,7 @@ class FolderRepositoryTest {
     @Test
     fun moveInFolder_reorders() = runTest {
         makeFolder("a", "b", "c")
-        repo.moveInFolder(entryId("c"), 0)
+        repo.moveInFolder(entryId("c"), afterEntryId = null)
         assertEquals("c,a,b", names())
     }
 

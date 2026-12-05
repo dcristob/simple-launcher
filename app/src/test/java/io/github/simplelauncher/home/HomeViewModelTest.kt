@@ -116,8 +116,10 @@ class HomeViewModelTest {
 
     @Test
     fun onDrop_centerCreatesFolder() = runTest {
+        apps.value = apps.value + AppInfo(key("com.y"), "Y")
         repo.drop(null, key("com.y"), desk(0, 0))
         val vm = HomeViewModel(repo, apps)
+        vm.items.first { it.isNotEmpty() }
         vm.applyDrop(DragSubject(ItemContent.App(key("com.x")), null, DragSource.DRAWER), DropResult.OnCell(desk(0, 0), center = true)) {}
         assertEquals(listOf("com.y", "com.x"), repo.items.first().single().content.names())
     }
@@ -127,8 +129,33 @@ class HomeViewModelTest {
         folderOf("a", "b", "c")
         val folder = repo.items.first().single()
         val c = (folder.content as ItemContent.Folder).entries.last()
+        apps.value = listOf("a", "b", "c").map { AppInfo(key(it), it) }
         val vm = HomeViewModel(repo, apps)
+        vm.items.first { it.isNotEmpty() }
         vm.applyDrop(DragSubject(ItemContent.App(c.app), c.id, DragSource.FOLDER), DropResult.InFolder(folder.id, 0)) {}
         assertEquals(listOf("c", "a", "b"), repo.items.first().single().content.names())
+    }
+
+    @Test
+    fun onDrop_inFolderReorderSkipsHiddenEntries() = runTest {
+        apps.value = listOf(AppInfo(key("a"), "A"), AppInfo(key("b"), "B"))
+        folderOf("gone", "a", "b")
+        val folder = repo.items.first().single()
+        val a = (folder.content as ItemContent.Folder).entries.single { it.app == key("a") }
+        val vm = HomeViewModel(repo, apps)
+        vm.items.first { it.isNotEmpty() }
+        // The panel shows [a, b]; dropping a at visible rank 1 means "after b".
+        vm.applyDrop(DragSubject(ItemContent.App(a.app), a.id, DragSource.FOLDER), DropResult.InFolder(folder.id, 1)) {}
+        assertEquals(listOf("gone", "b", "a"), repo.items.first().single().content.names())
+    }
+
+    @Test
+    fun onDrop_centerOnCellWithOnlyAHiddenAppDoesNotMakeAFolder() = runTest {
+        repo.drop(null, key("gone"), desk(2, 2))
+        val vm = HomeViewModel(repo, apps)
+        vm.applyDrop(DragSubject(ItemContent.App(key("com.x")), null, DragSource.DRAWER), DropResult.OnCell(desk(2, 2), center = true)) {}
+        val all = repo.items.first()
+        assertEquals(listOf(true, true), all.map { it.content is ItemContent.App })
+        assertEquals(Cell(2, 2), all.single { it.appKey == key("com.x") }.let { Cell(it.x, it.y) })
     }
 }

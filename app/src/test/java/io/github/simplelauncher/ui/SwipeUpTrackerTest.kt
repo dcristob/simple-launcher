@@ -9,16 +9,24 @@ class SwipeUpTrackerTest {
 
     private val t = SwipeUpTracker(slop = 16f, minDistance = 60f)
 
+    /** Tap and long press tolerate movement up to the full slop; a swipe mustn't claim (and cancel) them earlier. */
+    @Test fun upwardWobbleWithinSlopUndecided() {
+        assertFalse(t.onMove(Offset(0f, -12f)))
+        assertFalse(t.onMove(Offset(3f, -15f)))
+        t.onLongPress()
+        assertFalse(t.onMove(Offset(0f, -80f)))
+    }
+
     @Test fun jitterBelowHalfSlopUndecided() {
         assertFalse(t.onMove(Offset(0f, -7f)))
         assertFalse(t.onUp(Offset(0f, -7f)))
     }
 
-    @Test fun upwardIsClaimedAndConsumed() = assertTrue(t.onMove(Offset(2f, -9f)))
+    @Test fun upwardIsClaimedAndConsumed() = assertTrue(t.onMove(Offset(2f, -17f)))
 
     @Test fun horizontalRejectedForGood() {
-        assertFalse(t.onMove(Offset(12f, -2f)))
-        assertFalse(t.onMove(Offset(12f, -80f)))
+        assertFalse(t.onMove(Offset(17f, -2f)))
+        assertFalse(t.onMove(Offset(17f, -80f)))
         assertFalse(t.onUp(Offset(12f, -80f)))
     }
 

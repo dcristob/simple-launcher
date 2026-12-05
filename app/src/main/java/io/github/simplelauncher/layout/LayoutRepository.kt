@@ -84,11 +84,17 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
             true
         }
 
-    /** Moves [entryId] to position [toRank] (clamped) in its folder. */
-    suspend fun moveInFolder(entryId: Long, toRank: Int) = db.withTransaction {
+    /**
+     * Moves [entryId] right after [afterEntryId] in its folder, or to the front when it is null.
+     * A neighbour rather than a position, so apps hidden from the panel (a paused work profile)
+     * don't shift where it lands.
+     */
+    suspend fun moveInFolder(entryId: Long, afterEntryId: Long?) = db.withTransaction {
         val folder = currentItems().firstNotNullOfOrNull { item ->
             (item.content as? ItemContent.Folder)?.takeIf { f -> f.entries.any { it.id == entryId } }
         } ?: return@withTransaction
+        val rest = folder.entries.filter { it.id != entryId }
+        val toRank = rest.indexOfFirst { it.id == afterEntryId } + 1
         FolderOrder.move(folder.entries, entryId, toRank).forEachIndexed { rank, entry -> dao.setRank(entry.id, rank) }
         tidyInTx()
     }

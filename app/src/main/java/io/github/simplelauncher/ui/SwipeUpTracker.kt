@@ -5,7 +5,7 @@ import kotlin.math.abs
 
 /**
  * Decides whether a gesture on an icon is a swipe up. It decides once, as soon as the finger has
- * moved half the touch slop: upward-dominant movement claims the gesture (and its events are then
+ * moved the full touch slop (as far as a tap or long press tolerates): upward-dominant movement claims the gesture (and its events are then
  * consumed, so the home screen's own swipe-up and the pager don't also react); anything else is
  * left alone for the rest of the gesture.
  */
@@ -17,7 +17,7 @@ class SwipeUpTracker(private val slop: Float, private val minDistance: Float) {
 
     /** [total] is the offset from the down position. Returns true when the change should be consumed. */
     fun onMove(total: Offset): Boolean {
-        if (state == State.UNDECIDED && total.getDistance() > slop / 2) {
+        if (state == State.UNDECIDED && total.getDistance() > slop) {
             state = if (-total.y > abs(total.x)) State.CLAIMED else State.REJECTED
         }
         return state == State.CLAIMED
