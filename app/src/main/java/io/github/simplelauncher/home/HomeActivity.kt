@@ -56,6 +56,9 @@ import io.github.simplelauncher.gestures.LauncherAction
 import io.github.simplelauncher.settings.SettingsActivity
 import io.github.simplelauncher.system.AccessibilityHelpDialog
 import io.github.simplelauncher.ui.LauncherTheme
+import io.github.simplelauncher.ui.applyStatusBar
+import io.github.simplelauncher.ui.darkTheme
+import io.github.simplelauncher.ui.statusBarIcons
 import io.github.simplelauncher.ui.LocalActionRunner
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -189,7 +192,8 @@ class HomeActivity : ComponentActivity() {
             container.layoutRepository.widgetIds.collect { runCatching { janitor.sweep() } }
         }
         setContent {
-            LauncherTheme {
+            val themeSettings by container.appearance.collectAsStateWithLifecycle()
+            LauncherTheme(themeSettings.general) {
                 // Nothing until the settings are read, so the first frame never shows the default grid.
                 val settingsLoaded by container.settingsLoaded.collectAsStateWithLifecycle()
                 SettingsGate(settingsLoaded) {
@@ -391,13 +395,22 @@ class HomeActivity : ComponentActivity() {
                     BackHandler(enabled = resizingWidget != null) { resizingWidget = null }
                     BackHandler(enabled = pickerOpen) { pickerOpen = false }
 
-                    // Over the wallpaper the bars need light icons; over the drawer they follow the theme.
-                    val dark = isSystemInDarkTheme()
-                    LaunchedEffect(drawerOpen, dark) {
-                        val lightBars = drawerOpen && !dark
+                    // Bar icons: by default light over the wallpaper and following the theme over the drawer.
+                    val general = appearance.general
+                    val dark = darkTheme(general.theme, isSystemInDarkTheme())
+                    LaunchedEffect(drawerOpen, dark, general.statusIcons) {
+                        val lightBars = statusBarIcons(general.statusIcons, drawerOpen, dark)
                         WindowCompat.getInsetsController(window, window.decorView).apply {
                             isAppearanceLightStatusBars = lightBars
                             isAppearanceLightNavigationBars = lightBars
+                        }
+                    }
+                    LaunchedEffect(general.statusBar) { applyStatusBar(window, general.statusBar) }
+                    // Locked layout: no drags anywhere, explained with a toast.
+                    SideEffect {
+                        dragController.locked = general.lockLayout
+                        dragController.onLocked = {
+                            Toast.makeText(this@HomeActivity, R.string.layout_locked, Toast.LENGTH_SHORT).show()
                         }
                     }
 
@@ -417,7 +430,7 @@ class HomeActivity : ComponentActivity() {
                                 gesturesEnabled = drawerState == DrawerState.CLOSED && openFolder == null && !dialogOpen && !pickerOpen &&
                                     resizingWidget == null,
                                 onWidgetSetUp = ::setUpWidget,
-                                onWidgetLongPress = { resizingWidget = it.id },
+                                onWidgetLongPress = { if (!appearance.general.lockLayout) resizingWidget = it.id },
                                 widgetFrame = resizingWidget?.let { id ->
                                     WidgetFrameState(
                                         id = id,

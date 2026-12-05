@@ -19,6 +19,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import io.github.simplelauncher.ui.LayoutEditItem
 import io.github.simplelauncher.settings.FolderPreview
 import io.github.simplelauncher.icons.IconCache
 import androidx.compose.ui.platform.testTag
@@ -144,14 +145,16 @@ fun FolderIcon(
                     onEdit()
                 },
             )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.menu_remove)) },
-                leadingIcon = { Icon(Icons.Outlined.Close, contentDescription = null) },
-                onClick = {
-                    menuOpen = false
-                    onRemove()
-                },
-            )
+            LayoutEditItem {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.menu_remove)) },
+                    leadingIcon = { Icon(Icons.Outlined.Close, contentDescription = null) },
+                    onClick = {
+                        menuOpen = false
+                        onRemove()
+                    },
+                )
+            }
         }
     }
 }

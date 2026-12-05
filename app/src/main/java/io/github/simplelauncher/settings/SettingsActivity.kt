@@ -31,11 +31,11 @@ class SettingsActivity : ComponentActivity() {
             container.appScope.launch { block() }
         }
         setContent {
-            LauncherTheme {
+            val appearance by container.appearance.collectAsStateWithLifecycle()
+            LauncherTheme(appearance.general) {
                 var screen by rememberSaveable { mutableStateOf(Screen.MAIN) }
                 BackHandler(enabled = screen != Screen.MAIN) { screen = screen.parent }
                 val back = { screen = screen.parent }
-                val appearance by container.appearance.collectAsStateWithLifecycle()
                 val apps by container.appRepository.apps.collectAsStateWithLifecycle()
                 when (screen) {
                     Screen.MAIN -> SettingsScreen(

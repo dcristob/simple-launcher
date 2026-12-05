@@ -14,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import io.github.simplelauncher.ui.LayoutEditItem
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -104,14 +105,16 @@ fun HomeIcon(
             expanded = menuOpen,
             onDismiss = { menuOpen = false },
         ) { dismiss ->
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.menu_remove)) },
-                leadingIcon = { Icon(Icons.Outlined.Close, contentDescription = null) },
-                onClick = {
-                    dismiss()
-                    onRemove()
-                },
-            )
+            LayoutEditItem {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.menu_remove)) },
+                    leadingIcon = { Icon(Icons.Outlined.Close, contentDescription = null) },
+                    onClick = {
+                        dismiss()
+                        onRemove()
+                    },
+                )
+            }
         }
     }
 }

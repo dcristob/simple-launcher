@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import io.github.simplelauncher.ui.LayoutEditItem
 import io.github.simplelauncher.settings.FolderStyle
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -270,14 +271,16 @@ private fun FolderEntryIcon(
             expanded = menuOpen,
             onDismiss = { menuOpen = false },
         ) { dismiss ->
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.menu_remove)) },
-                leadingIcon = { Icon(Icons.Outlined.Close, contentDescription = null) },
-                onClick = {
-                    dismiss()
-                    onRemove()
-                },
-            )
+            LayoutEditItem {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.menu_remove)) },
+                    leadingIcon = { Icon(Icons.Outlined.Close, contentDescription = null) },
+                    onClick = {
+                        dismiss()
+                        onRemove()
+                    },
+                )
+            }
         }
     }
 }

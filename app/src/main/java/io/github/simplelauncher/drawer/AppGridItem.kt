@@ -47,6 +47,7 @@ import androidx.compose.material.icons.outlined.Clear
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import io.github.simplelauncher.ui.appContainer
+import io.github.simplelauncher.ui.LayoutEditItem
 import kotlinx.coroutines.launch
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -92,8 +93,10 @@ fun AppGridItem(
                 },
                 onDragStart = { at ->
                     menuOpen = false
-                    onDragOut()
-                    drag.start(DragSubject(ItemContent.App(app.key), null, DragSource.DRAWER), at)
+                    if (!drag.refuseLocked()) {
+                        onDragOut()
+                        drag.start(DragSubject(ItemContent.App(app.key), null, DragSource.DRAWER), at)
+                    }
                 },
                 onDrag = drag::move,
                 onDragEnd = drag::finish,
@@ -142,14 +145,16 @@ fun AppGridItem(
             onDismiss = { menuOpen = false },
             onShortcutLaunched = onLaunched,
         ) { dismiss ->
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.menu_add_to_home)) },
-                leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                onClick = {
-                    dismiss()
-                    onAddToHome()
-                },
-            )
+            LayoutEditItem {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.menu_add_to_home)) },
+                    leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                    onClick = {
+                        dismiss()
+                        onAddToHome()
+                    },
+                )
+            }
             val container = appContainer()
             val context = LocalContext.current
             DropdownMenuItem(

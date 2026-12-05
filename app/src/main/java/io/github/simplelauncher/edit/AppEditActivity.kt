@@ -61,7 +61,8 @@ class AppEditActivity : ComponentActivity() {
         val c = container
         val pickerIconPx = (resources.displayMetrics.density * PICKER_ICON_DP).toInt()
         setContent {
-            LauncherTheme {
+            val appearance by container.appearance.collectAsStateWithLifecycle()
+            LauncherTheme(appearance.general) {
                 val apps by c.appRepository.apps.collectAsStateWithLifecycle()
                 val app = apps.firstOrNull { it.key == key }
                 // The app was uninstalled while this screen was open (or never existed).

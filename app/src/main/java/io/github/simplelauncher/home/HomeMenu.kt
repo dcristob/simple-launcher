@@ -1,5 +1,6 @@
 package io.github.simplelauncher.home
 
+import io.github.simplelauncher.ui.LayoutEditItem
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.Icons
@@ -22,14 +23,16 @@ import kotlin.math.roundToInt
 fun HomeMenu(at: Offset, onDismiss: () -> Unit, onSettings: () -> Unit, onWidgets: () -> Unit) {
     Box(Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }) {
         DropdownMenu(expanded = true, onDismissRequest = onDismiss) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.menu_widgets)) },
-                leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                onClick = {
-                    onDismiss()
-                    onWidgets()
-                },
-            )
+            LayoutEditItem {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.menu_widgets)) },
+                    leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                    onClick = {
+                        onDismiss()
+                        onWidgets()
+                    },
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.menu_launcher_settings)) },
                 leadingIcon = { Icon(Icons.Outlined.Settings, contentDescription = null) },

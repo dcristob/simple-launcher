@@ -72,7 +72,23 @@ class DragController(private val now: () -> Long = System::currentTimeMillis) {
         zones.remove(key)
     }
 
+    /** The home layout is locked (General settings): no drag starts. */
+    var locked: Boolean = false
+
+    /** Explains a refused drag (a toast). */
+    var onLocked: () -> Unit = {}
+
+    /**
+     * True, after explaining why, if drags are locked. Callers that do something before starting a
+     * drag (the drawer hides itself) ask this first.
+     */
+    fun refuseLocked(): Boolean {
+        if (locked) onLocked()
+        return locked
+    }
+
     fun start(subject: DragSubject, at: Offset, image: ImageBitmap? = null, imageGrab: Offset = Offset.Zero) {
+        if (refuseLocked()) return
         this.subject = subject
         pointer = at
         this.image = image

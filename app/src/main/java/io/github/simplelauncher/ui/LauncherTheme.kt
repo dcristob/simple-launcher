@@ -9,14 +9,15 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import io.github.simplelauncher.settings.GeneralSettings
 
-/** Material 3, following the system's dark mode, with dynamic colour on Android 12+. */
+/** Material 3 in the chosen theme (light, dark or the system's), with dynamic colour on Android 12+ when on. */
 @Composable
-fun LauncherTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+fun LauncherTheme(general: GeneralSettings = GeneralSettings(), content: @Composable () -> Unit) {
+    val dark = darkTheme(general.theme, isSystemInDarkTheme())
     val context = LocalContext.current
     val scheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+        general.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         dark -> darkColorScheme()
         else -> lightColorScheme()

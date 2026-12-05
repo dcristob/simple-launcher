@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import io.github.simplelauncher.LauncherApplication
 import io.github.simplelauncher.R
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.simplelauncher.apps.IconOverride
 import io.github.simplelauncher.icons.IconPackInfo
 import io.github.simplelauncher.ui.LauncherTheme
@@ -58,7 +59,8 @@ class FolderIconActivity : ComponentActivity() {
         val c = container
         val pickerIconPx = (resources.displayMetrics.density * PICKER_ICON_DP).toInt()
         setContent {
-            LauncherTheme {
+            val appearance by container.appearance.collectAsStateWithLifecycle()
+            LauncherTheme(appearance.general) {
                 val packs by produceState<List<IconPackInfo>?>(null) {
                     value = withContext(Dispatchers.IO) { runCatching { c.iconPacks.installed() }.getOrDefault(emptyList()) }
                 }

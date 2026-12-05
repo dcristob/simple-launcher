@@ -115,6 +115,7 @@ private fun WidgetCard(
                 onTap = { onAdd(widget) },
                 onLongPress = {},
                 onDragStart = { at ->
+                    if (drag.refuseLocked()) return@longPressDrag
                     onDragOut(widget)
                     drag.start(DragSubject(ItemContent.Widget(widget.spec.provider, null), null, DragSource.PICKER, span, Cell(0, 0)), at)
                 },
