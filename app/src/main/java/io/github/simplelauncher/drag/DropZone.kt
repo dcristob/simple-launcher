@@ -1,13 +1,14 @@
 package io.github.simplelauncher.drag
 
 import androidx.compose.ui.geometry.Rect
-import io.github.simplelauncher.apps.AppKey
+import io.github.simplelauncher.layout.ItemContent
 import io.github.simplelauncher.layout.DropTarget
 
-enum class DragSource { HOME, DOCK, DRAWER }
+/** FOLDER: an app dragged out of an open folder; its itemId is that folder entry's row id. */
+enum class DragSource { HOME, DOCK, DRAWER, FOLDER }
 
 /** What is being dragged. [itemId] is null for an app dragged out of the drawer. */
-data class DragSubject(val app: AppKey, val itemId: Long?, val source: DragSource)
+data class DragSubject(val content: ItemContent, val itemId: Long?, val source: DragSource)
 
 /** A screen area that accepts drops, in window coordinates. */
 sealed interface DropZone {

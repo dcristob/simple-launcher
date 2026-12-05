@@ -33,6 +33,7 @@ import io.github.simplelauncher.ui.longPressDrag
 import io.github.simplelauncher.R
 import io.github.simplelauncher.drag.DragSource
 import io.github.simplelauncher.drag.DragSubject
+import io.github.simplelauncher.layout.ItemContent
 import io.github.simplelauncher.drag.LocalDragController
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -74,7 +75,7 @@ fun AppGridItem(
                     onDragStart = { at ->
                         menuOpen = false
                         onDragOut()
-                        drag.start(DragSubject(app.key, null, DragSource.DRAWER), at)
+                        drag.start(DragSubject(ItemContent.App(app.key), null, DragSource.DRAWER), at)
                     },
                     onDrag = drag::move,
                     onDragEnd = drag::finish,

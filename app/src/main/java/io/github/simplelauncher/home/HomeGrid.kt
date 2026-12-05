@@ -19,6 +19,7 @@ import io.github.simplelauncher.drag.DragSource
 import io.github.simplelauncher.drag.GridZone
 import io.github.simplelauncher.drag.LocalDragController
 import io.github.simplelauncher.layout.HomeItem
+import io.github.simplelauncher.layout.appKey
 import io.github.simplelauncher.layout.LayoutConfig
 
 /** One home page: a columns × rows grid of equal cells. Registers itself as a drop zone. */
@@ -49,10 +50,12 @@ fun HomeGrid(
         val cellW = maxWidth / config.columns
         val cellH = maxHeight / config.rows
         items.forEach { item ->
+            val app = item.appKey ?: return@forEach
             key(item.id) {
                 HomeIcon(
                     item = item,
-                    info = labels[item.app],
+                    app = app,
+                    info = labels[app],
                     source = DragSource.HOME,
                     showLabel = true,
                     onRemove = { onRemove(item.id) },

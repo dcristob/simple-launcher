@@ -19,6 +19,7 @@ import io.github.simplelauncher.drag.DockZone
 import io.github.simplelauncher.drag.DragSource
 import io.github.simplelauncher.drag.LocalDragController
 import io.github.simplelauncher.layout.HomeItem
+import io.github.simplelauncher.layout.appKey
 
 private val DOCK_HEIGHT = 88.dp
 
@@ -42,10 +43,12 @@ fun Dock(
     ) {
         val slotW = maxWidth / slots
         items.forEach { item ->
+            val app = item.appKey ?: return@forEach
             key(item.id) {
                 HomeIcon(
                     item = item,
-                    info = labels[item.app],
+                    app = app,
+                    info = labels[app],
                     source = DragSource.DOCK,
                     showLabel = false,
                     onRemove = { onRemove(item.id) },

@@ -6,6 +6,7 @@ import io.github.simplelauncher.apps.AppKey
 import io.github.simplelauncher.layout.Cell
 import io.github.simplelauncher.layout.Container
 import io.github.simplelauncher.layout.DropTarget
+import io.github.simplelauncher.layout.ItemContent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -18,7 +19,7 @@ class DragControllerTest {
     private val app = AppKey("com.x", "com.x.Main", 0)
 
     private fun startAt(source: DragSource, x: Float, y: Float) {
-        controller.start(DragSubject(app, if (source == DragSource.DRAWER) null else 1L, source), Offset(x, y))
+        controller.start(DragSubject(ItemContent.App(app), if (source == DragSource.DRAWER) null else 1L, source), Offset(x, y))
     }
 
     @Test
@@ -109,7 +110,7 @@ class DragControllerTest {
         controller.register("page-0", GridZone(Rect(0f, 0f, 500f, 600f), page = 0, columns = 5, rows = 6))
         startAt(DragSource.DRAWER, 50f, 50f)
         val (subject, result) = controller.end()!!
-        assertEquals(app, subject.app)
+        assertEquals(ItemContent.App(app), subject.content)
         assertEquals(DropResult.OnCell(DropTarget(Container.DESKTOP, 0, Cell(0, 0))), result)
         assertFalse(controller.isDragging)
         assertNull(controller.end())

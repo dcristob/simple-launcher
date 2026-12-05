@@ -1,5 +1,7 @@
 package io.github.simplelauncher.home
 
+import io.github.simplelauncher.layout.appKey
+import io.github.simplelauncher.layout.ItemContent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.simplelauncher.apps.AppInfo
 import io.github.simplelauncher.drag.DragSource
@@ -54,7 +56,7 @@ class HomeViewModelTest {
         repo.drop(null, key("com.x"), desk(0, 0))
         repo.drop(null, key("com.gone"), desk(1, 0))
         val vm = HomeViewModel(repo, apps)
-        assertEquals(listOf("com.x"), vm.items.first { it.isNotEmpty() }.map { it.app.packageName })
+        assertEquals(listOf("com.x"), vm.items.first { it.isNotEmpty() }.map { it.appKey?.packageName })
         assertEquals(2, repo.items.first().size)
     }
 
@@ -63,7 +65,7 @@ class HomeViewModelTest {
         repo.drop(null, key("com.x"), desk(0, 0))
         val id = repo.items.first().single().id
         val vm = HomeViewModel(repo, apps)
-        vm.applyDrop(DragSubject(key("com.x"), id, DragSource.HOME), DropResult.Remove) {}
+        vm.applyDrop(DragSubject(ItemContent.App(key("com.x")), id, DragSource.HOME), DropResult.Remove) {}
         assertEquals(0, repo.items.first().size)
     }
 
@@ -73,7 +75,7 @@ class HomeViewModelTest {
         val before = repo.items.first()
         val vm = HomeViewModel(repo, apps)
         var rejected = 0
-        vm.applyDrop(DragSubject(key("com.x"), null, DragSource.DRAWER), DropResult.OnCell(desk(2, 2))) { rejected++ }
+        vm.applyDrop(DragSubject(ItemContent.App(key("com.x")), null, DragSource.DRAWER), DropResult.OnCell(desk(2, 2))) { rejected++ }
         assertEquals(1, rejected)
         assertEquals(before, repo.items.first())
     }
@@ -83,7 +85,7 @@ class HomeViewModelTest {
         repo.drop(null, key("com.y"), DropTarget(Container.DESKTOP, 1, Cell(0, 0)))
         val vm = HomeViewModel(repo, apps)
         vm.applyAddToHome(key("com.x"), page = 1)
-        val x = repo.items.first().single { it.app == key("com.x") }
+        val x = repo.items.first().single { it.appKey == key("com.x") }
         assertEquals(1 to Cell(1, 0), x.page to Cell(x.x, x.y))
     }
 }

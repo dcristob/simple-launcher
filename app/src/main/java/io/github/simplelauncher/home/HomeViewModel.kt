@@ -13,6 +13,7 @@ import io.github.simplelauncher.drag.DragSubject
 import io.github.simplelauncher.drag.DropResult
 import io.github.simplelauncher.layout.HomeItem
 import io.github.simplelauncher.layout.LayoutRepository
+import io.github.simplelauncher.layout.appKey
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -25,7 +26,7 @@ class HomeViewModel(private val layout: LayoutRepository, apps: StateFlow<List<A
     val items: StateFlow<List<HomeItem>> =
         combine(layout.items, apps) { items, appList ->
             val known = appList.mapTo(HashSet()) { it.key }
-            items.filter { it.app in known }
+            items.filter { it.appKey in known }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val pageCount: StateFlow<Int> = layout.pageCount.stateIn(viewModelScope, SharingStarted.Eagerly, 1)
@@ -46,7 +47,7 @@ class HomeViewModel(private val layout: LayoutRepository, apps: StateFlow<List<A
         when (result) {
             DropResult.Nothing -> Unit
             DropResult.Remove -> subject.itemId?.let { layout.remove(it) }
-            is DropResult.OnCell -> if (!layout.drop(subject.itemId, subject.app, result.target)) onRejected()
+            is DropResult.OnCell -> if (!layout.drop(subject.itemId, subject.content.appKey, result.target)) onRejected()
         }
     }
 

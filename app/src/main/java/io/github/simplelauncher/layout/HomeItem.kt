@@ -2,19 +2,47 @@ package io.github.simplelauncher.layout
 
 import io.github.simplelauncher.apps.AppKey
 
-enum class Container { DESKTOP, DOCK }
+/** Where a layout row lives. [FOLDER] is only used by the apps inside a folder, never by a [HomeItem]. */
+enum class Container { DESKTOP, DOCK, FOLDER }
 
-/** One app placed on the home screen or dock. Dock items always have page = 0, y = 0 and x = slot. */
+/** What a home-screen slot holds. */
+sealed interface ItemContent {
+    data class App(val key: AppKey) : ItemContent
+
+    /** A folder: its apps in folder order, its swipe-up action and whether it is in cover mode. */
+    data class Folder(
+        val name: String,
+        val entries: List<FolderEntry>,
+        val swipe: SwipeAction = SwipeAction.FirstApp,
+        val coverMode: Boolean = false,
+    ) : ItemContent
+}
+
+/** One app inside a folder; [id] is its own layout row id. */
+data class FolderEntry(val id: Long, val app: AppKey)
+
+/** What swiping up on a folder icon does (or tapping it, in cover mode). */
+sealed interface SwipeAction {
+    data object None : SwipeAction
+    data object FirstApp : SwipeAction
+    data class App(val entryId: Long) : SwipeAction
+}
+
+val ItemContent.appKey: AppKey? get() = (this as? ItemContent.App)?.key
+
+/** One app or folder placed on the home screen or dock. Dock items always have page = 0, y = 0 and x = slot. */
 data class HomeItem(
     val id: Long,
     val container: Container,
     val page: Int,
     val x: Int,
     val y: Int,
-    val app: AppKey,
+    val content: ItemContent,
     val spanX: Int = 1,
     val spanY: Int = 1,
 )
+
+val HomeItem.appKey: AppKey? get() = content.appKey
 
 data class Cell(val x: Int, val y: Int)
 
@@ -24,4 +52,10 @@ sealed interface DropPlan {
     data class Place(val target: DropTarget) : DropPlan
     data class PlaceAndDisplace(val target: DropTarget, val displacedId: Long, val displacedTo: Cell) : DropPlan
     data object Reject : DropPlan
+
+    /** Make a folder at the occupant's cell holding the occupant, then the dragged app. */
+    data class CreateFolder(val occupantId: Long) : DropPlan
+
+    /** Append the dragged app to this folder. */
+    data class AddToFolder(val folderId: Long) : DropPlan
 }

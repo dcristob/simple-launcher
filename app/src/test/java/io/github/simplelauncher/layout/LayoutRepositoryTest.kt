@@ -1,5 +1,7 @@
 package io.github.simplelauncher.layout
 
+import io.github.simplelauncher.layout.appKey
+import io.github.simplelauncher.layout.ItemContent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.simplelauncher.layout.db.LauncherDatabase
 import kotlinx.coroutines.flow.first
@@ -39,7 +41,7 @@ class LayoutRepositoryTest {
     fun addApp_placesInFirstFreeCellOfPreferredPage() = runTest {
         repo.drop(null, key("a"), desk(0, 0))
         assertTrue(repo.addApp(key("b"), preferredPage = 0))
-        val b = items().single { it.app == key("b") }
+        val b = items().single { it.appKey == key("b") }
         assertEquals(Triple(0, 1, 0), Triple(b.page, b.x, b.y))
     }
 
@@ -49,7 +51,7 @@ class LayoutRepositoryTest {
         repo.drop(null, key("p1"), desk(4, 5, page = 1)) // creates page 1
         assertEquals(2, pages())
         repo.addApp(key("new"), preferredPage = 0)
-        val n = items().single { it.app == key("new") }
+        val n = items().single { it.appKey == key("new") }
         assertEquals(Triple(1, 0, 0), Triple(n.page, n.x, n.y))
     }
 
@@ -58,7 +60,7 @@ class LayoutRepositoryTest {
         fillPage(0)
         assertTrue(repo.addApp(key("new"), preferredPage = 0))
         assertEquals(2, pages())
-        val n = items().single { it.app == key("new") }
+        val n = items().single { it.appKey == key("new") }
         assertEquals(Triple(1, 0, 0), Triple(n.page, n.x, n.y))
     }
 
@@ -76,8 +78,8 @@ class LayoutRepositoryTest {
         val all = items()
         assertEquals(2, all.size)
         assertEquals(all.size, all.map { Triple(it.container, it.page, it.x to it.y) }.toSet().size)
-        assertEquals(Cell(0, 0), all.single { it.app == key("b") }.let { Cell(it.x, it.y) })
-        assertEquals(Cell(1, 0), all.single { it.app == key("a") }.let { Cell(it.x, it.y) })
+        assertEquals(Cell(0, 0), all.single { it.appKey == key("b") }.let { Cell(it.x, it.y) })
+        assertEquals(Cell(1, 0), all.single { it.appKey == key("a") }.let { Cell(it.x, it.y) })
     }
 
     @Test
@@ -126,7 +128,7 @@ class LayoutRepositoryTest {
         repo.addApp(key("a", user = 0), 0)
         repo.addApp(key("a", user = 10), 0)
         repo.removePackage("a", 10)
-        assertEquals(listOf(0L), items().map { it.app.userSerial })
+        assertEquals(listOf(0L), items().map { it.appKey?.userSerial })
     }
 }
 
@@ -158,7 +160,7 @@ class LayoutReconcileTest {
                 else -> AppPresence.Unknown
             }
         }
-        val keys = repo.items.first().map { it.app }.toSet()
+        val keys = repo.items.first().map { it.appKey }.toSet()
         assertEquals(setOf(key("present"), movedTo, key("paused", user = 10)), keys)
     }
 

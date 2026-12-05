@@ -33,15 +33,16 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
     }
 
     /**
-     * Drops [app] (an existing item when [draggedId] is set, a new one otherwise) on [target].
+     * Drops an existing item ([draggedId]) or a new [app] (when [draggedId] is null) on [target].
      * A target page equal to the page count means "a new page to the right". Returns false if rejected.
      */
-    suspend fun drop(draggedId: Long?, app: AppKey, target: DropTarget): Boolean = db.withTransaction {
+    suspend fun drop(draggedId: Long?, app: AppKey?, target: DropTarget): Boolean = db.withTransaction {
+        if (draggedId == null && app == null) return@withTransaction false
         val pages = currentPageCount()
         if (target.container == Container.DESKTOP && target.page !in 0..pages) return@withTransaction false
         val plan = GridLogic.planDrop(currentItems(), draggedId, target, config)
         when (plan) {
-            DropPlan.Reject -> return@withTransaction false
+            DropPlan.Reject, is DropPlan.CreateFolder, is DropPlan.AddToFolder -> return@withTransaction false
             is DropPlan.Place -> Unit
             is DropPlan.PlaceAndDisplace ->
                 dao.move(plan.displacedId, target.container.name, pageFor(target), plan.displacedTo.x, plan.displacedTo.y)
@@ -50,7 +51,7 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
             dao.putMeta(LayoutMetaEntity(pageCount = pages + 1))
         }
         if (draggedId == null) {
-            insert(app, target)
+            insert(app!!, target)
         } else {
             dao.move(draggedId, target.container.name, pageFor(target), target.cell.x, target.cell.y)
         }
@@ -74,7 +75,7 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
      * [check] may do binder calls; it runs before the (single) write transaction.
      */
     suspend fun reconcile(check: suspend (AppKey) -> AppPresence) {
-        val verdicts = currentItems().map { it to check(it.app) }
+        val verdicts = currentItems().mapNotNull { item -> item.appKey?.let { item to check(it) } }
         if (verdicts.all { (_, v) -> v == AppPresence.Present || v == AppPresence.Unknown }) return
         db.withTransaction {
             val stillThere = currentItems().mapTo(HashSet()) { it.id }
@@ -121,6 +122,6 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
     private fun HomeItemEntity.toItem(): HomeItem? {
         val key = AppKey.unflatten(appKey) ?: return null
         val c = runCatching { Container.valueOf(container) }.getOrNull() ?: return null
-        return HomeItem(id, c, page, x, y, key, spanX, spanY)
+        return HomeItem(id, c, page, x, y, ItemContent.App(key), spanX, spanY)
     }
 }

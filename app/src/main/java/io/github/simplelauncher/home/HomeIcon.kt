@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.simplelauncher.R
 import io.github.simplelauncher.apps.AppInfo
+import io.github.simplelauncher.apps.AppKey
+import io.github.simplelauncher.layout.ItemContent
 import io.github.simplelauncher.drag.DragSource
 import io.github.simplelauncher.drag.DragSubject
 import io.github.simplelauncher.drag.LocalDragController
@@ -45,6 +47,7 @@ import io.github.simplelauncher.ui.longPressDrag
 @Composable
 fun HomeIcon(
     item: HomeItem,
+    app: AppKey,
     info: AppInfo?,
     source: DragSource,
     showLabel: Boolean,
@@ -54,7 +57,7 @@ fun HomeIcon(
 ) {
     val container = appContainer()
     val drag = LocalDragController.current
-    val icon by rememberAppIcon(item.app, container.iconCache)
+    val icon by rememberAppIcon(app, container.iconCache)
     var menuOpen by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     val beingDragged = drag.subject?.itemId == item.id
@@ -63,14 +66,14 @@ fun HomeIcon(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.longPressDrag(
-                onTap = { container.appActions.launch(item.app, null) },
+                onTap = { container.appActions.launch(app, null) },
                 onLongPress = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     menuOpen = true
                 },
                 onDragStart = { at ->
                     menuOpen = false
-                    drag.start(DragSubject(item.app, item.id, source), at)
+                    drag.start(DragSubject(ItemContent.App(app), item.id, source), at)
                 },
                 onDrag = drag::move,
                 onDragEnd = drag::finish,
@@ -96,7 +99,7 @@ fun HomeIcon(
             }
         }
         AppMenu(
-            app = item.app,
+            app = app,
             actions = container.appActions,
             expanded = menuOpen,
             onDismiss = { menuOpen = false },

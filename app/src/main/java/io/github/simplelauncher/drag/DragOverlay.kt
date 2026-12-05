@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.simplelauncher.icons.rememberAppIcon
+import io.github.simplelauncher.layout.appKey
 import io.github.simplelauncher.ui.appContainer
 import kotlin.math.roundToInt
 
@@ -19,8 +20,8 @@ private val DRAG_ICON_SIZE = 57.dp // 52dp × 1.1
 @Composable
 fun DragOverlay() {
     val drag = LocalDragController.current
-    val subject = drag.subject ?: return
-    val icon by rememberAppIcon(subject.app, appContainer().iconCache)
+    val app = drag.subject?.content?.appKey ?: return
+    val icon by rememberAppIcon(app, appContainer().iconCache)
     val half = with(LocalDensity.current) { DRAG_ICON_SIZE.toPx() / 2 }
     icon?.let {
         Image(

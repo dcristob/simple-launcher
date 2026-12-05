@@ -12,7 +12,12 @@ class GridLogicTest {
     private val config = LayoutConfig(columns = 5, rows = 6, dockSlots = 5)
 
     private fun item(id: Long, x: Int, y: Int, container: Container = Container.DESKTOP, page: Int = 0) =
-        HomeItem(id, container, page, x, y, AppKey("p$id", "p$id.Main", 0))
+        HomeItem(id, container, page, x, y, ItemContent.App(AppKey("p$id", "p$id.Main", 0)))
+
+    private fun folder(id: Long, x: Int, y: Int, container: Container = Container.DESKTOP) =
+        HomeItem(id, container, 0, x, y, ItemContent.Folder("", listOf(FolderEntry(id * 10, AppKey("f$id", "f$id.Main", 0)))))
+
+    private fun dock(slot: Int) = DropTarget(Container.DOCK, 0, Cell(slot, 0))
 
     private fun fullPage(page: Int = 0, skip: Set<Pair<Int, Int>> = emptySet()): List<HomeItem> {
         var id = 100L
@@ -103,5 +108,51 @@ class GridLogicTest {
     @Test
     fun planDrop_otherPageIsIndependent() {
         assertEquals(DropPlan.Place(desk(0, 0, page = 1)), GridLogic.planDrop(fullPage(), null, desk(0, 0, page = 1), config))
+    }
+
+    @Test
+    fun planDrop_centerOnAppCreatesFolder() {
+        assertEquals(DropPlan.CreateFolder(2), GridLogic.planDrop(listOf(item(2, 0, 0)), null, desk(0, 0), config, center = true))
+    }
+
+    @Test
+    fun planDrop_centerOnFolderAddsToIt() {
+        val items = listOf(item(1, 0, 0), folder(3, 1, 1))
+        assertEquals(DropPlan.AddToFolder(3), GridLogic.planDrop(items, 1, desk(1, 1), config, center = true))
+    }
+
+    @Test
+    fun planDrop_offCenterOnAppDisplaces() {
+        val plan = GridLogic.planDrop(listOf(item(2, 0, 0)), null, desk(0, 0), config, center = false)
+        assertEquals(DropPlan.PlaceAndDisplace(desk(0, 0), 2, Cell(1, 0)), plan)
+    }
+
+    @Test
+    fun planDrop_centerOnEmptyCellPlaces() {
+        assertEquals(DropPlan.Place(desk(3, 3)), GridLogic.planDrop(listOf(item(2, 0, 0)), null, desk(3, 3), config, center = true))
+    }
+
+    @Test
+    fun planDrop_centerOnOwnCellPlaces() {
+        assertEquals(DropPlan.Place(desk(0, 0)), GridLogic.planDrop(listOf(item(1, 0, 0)), 1, desk(0, 0), config, center = true))
+    }
+
+    @Test
+    fun planDrop_folderOntoAppCenterDisplaces() {
+        val items = listOf(item(2, 0, 0), folder(3, 4, 4))
+        val plan = GridLogic.planDrop(items, 3, desk(0, 0), config, center = true)
+        assertTrue(plan is DropPlan.PlaceAndDisplace)
+        assertEquals(2L, (plan as DropPlan.PlaceAndDisplace).displacedId)
+    }
+
+    @Test
+    fun planDrop_centerOnFullDockAppCreatesFolder() {
+        val items = (0 until 5).map { item(it + 1L, it, 0, container = Container.DOCK) }
+        assertEquals(DropPlan.CreateFolder(3), GridLogic.planDrop(items, null, dock(2), config, center = true))
+    }
+
+    @Test
+    fun planDrop_centerOnFullPageAppCreatesFolder() {
+        assertEquals(DropPlan.CreateFolder(100), GridLogic.planDrop(fullPage(), null, desk(0, 0), config, center = true))
     }
 }

@@ -1,5 +1,7 @@
 package io.github.simplelauncher.layout
 
+import io.github.simplelauncher.layout.appKey
+import io.github.simplelauncher.layout.ItemContent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.simplelauncher.apps.FakeAppSource
 import io.github.simplelauncher.layout.db.LauncherDatabase
@@ -38,7 +40,7 @@ class LayoutCleanerTest {
         testScheduler.runCurrent()
         source.emitRemoval("com.x", 0)
         testScheduler.advanceUntilIdle()
-        assertEquals(listOf("com.y"), repo.items.first().map { it.app.packageName })
+        assertEquals(listOf("com.y"), repo.items.first().map { it.appKey?.packageName })
     }
 
     @Test
@@ -58,7 +60,7 @@ class LayoutCleanerTest {
         testScheduler.runCurrent()
         source.emitRemoval("com.x", 10)
         testScheduler.advanceUntilIdle()
-        assertEquals(listOf(0L), repo.items.first().map { it.app.userSerial })
+        assertEquals(listOf(0L), repo.items.first().map { it.appKey?.userSerial })
     }
 }
 
@@ -75,7 +77,7 @@ class LayoutCleanerReconcileTest {
         LayoutCleaner(source, repo, backgroundScope, kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)).start()
         testScheduler.advanceUntilIdle()
         // Room commits on its own executor: wait for the emission rather than the test scheduler.
-        assertEquals(listOf("real"), repo.items.first { it.size == 1 }.map { it.app.packageName })
+        assertEquals(listOf("real"), repo.items.first { it.size == 1 }.map { it.appKey?.packageName })
         db.close()
     }
 }
