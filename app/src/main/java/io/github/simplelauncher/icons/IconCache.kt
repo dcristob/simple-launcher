@@ -4,28 +4,79 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.os.Process
 import android.os.UserManager
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
+import io.github.simplelauncher.apps.AppCustomization
 import io.github.simplelauncher.apps.AppKey
+import io.github.simplelauncher.apps.CustomIconFiles
+import io.github.simplelauncher.apps.IconOverride
 import io.github.simplelauncher.apps.component
 import io.github.simplelauncher.apps.userFor
+import io.github.simplelauncher.settings.IconSettings
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 
-/** Loads app icons (badged for work profile) once and keeps them in memory. */
-class IconCache(context: Context, private val launcherApps: LauncherApps) {
+/** What [IconCache] needs from icon packs; [IconPacks] on a device, a fake in tests. */
+interface IconPackSource {
+    fun filter(packageName: String): AppFilter?
+    fun drawable(packageName: String, name: String): Drawable?
+    fun invalidate(packageName: String)
+}
 
-    private val userManager = context.getSystemService(UserManager::class.java)
-    private val iconSizePx = (context.resources.displayMetrics.density * ICON_SIZE_DP).toInt()
+/** The system's own icon for an app, and the work-profile badge. */
+interface SystemIcons {
+    fun icon(key: AppKey): Drawable?
+    fun badge(bitmap: Bitmap, key: AppKey): Bitmap
+}
 
+/**
+ * App icons, rendered once and kept in memory: from the app's override, the icon pack or the
+ * system, shaped and sized per [settings], badged for the work profile. Loads wait until [settings]
+ * and [overrides] are known (null = not read yet), so the first frame never shows the wrong icons.
+ * A settings change reloads every icon once; an override change reloads that app's icon only.
+ */
+class IconCache(
+    private val density: Float,
+    private val packs: IconPackSource,
+    private val files: CustomIconFiles?,
+    private val settings: StateFlow<IconSettings?>,
+    private val overrides: StateFlow<Map<AppKey, AppCustomization>?>,
+    scope: CoroutineScope,
+    private val system: SystemIcons,
+) {
     private val store = IconStore<ImageBitmap>(
         maxSize = (Runtime.getRuntime().maxMemory() / 1024 / 8).toInt(),
         sizeOf = { it.width * it.height * 4 / 1024 },
         load = { key -> withContext(Dispatchers.Default) { load(key)?.asImageBitmap() } },
     )
+
+    init {
+        scope.launch {
+            var last = settings.value
+            settings.collect { if (it != last) { if (last != null) store.clear(); last = it } }
+        }
+        scope.launch {
+            var last = overrides.value
+            overrides.collect { now ->
+                val before = last
+                last = now
+                if (before == null || now == null || before === now) return@collect
+                (before.keys + now.keys).filter { before[it]?.icon != now[it]?.icon }.forEach(store::invalidate)
+            }
+        }
+    }
 
     /** Bumps whenever icons are invalidated; include it in UI keys to refresh visible icons. */
     val version: StateFlow<Int> get() = store.version
@@ -40,15 +91,73 @@ class IconCache(context: Context, private val launcherApps: LauncherApps) {
 
     fun clear() = store.clear()
 
-    private fun load(key: AppKey): Bitmap? {
+    /** A package changed: if it is an icon pack in use, every icon may change; else only its own. */
+    fun onPackageChanged(packageName: String) {
+        val usedPack = settings.value?.pack == packageName ||
+            overrides.value?.values?.any { (it.icon as? IconOverride.Pack)?.packageName == packageName } == true
+        if (usedPack) {
+            packs.invalidate(packageName)
+            store.clear()
+        } else {
+            store.invalidate(packageName)
+        }
+    }
+
+    private suspend fun load(key: AppKey): Bitmap? {
+        val s = settings.filterNotNull().first()
+        val custom = overrides.filterNotNull().first()[key]
+        val size = (density * ICON_SIZE_DP * maxOf(100, s.sizePercent) / 100).toInt().coerceAtLeast(1)
+        val filter = s.pack?.let { runCatching { packs.filter(it) }.getOrNull() }
+        for (source in iconSources(key, custom?.icon, s.pack, filter)) {
+            val bitmap = runCatching { render(source, key, size, s, filter) }.getOrNull() ?: continue
+            return system.badge(bitmap, key)
+        }
+        return null
+    }
+
+    private fun render(source: IconSource, key: AppKey, size: Int, s: IconSettings, filter: AppFilter?): Bitmap? = when (source) {
+        is IconSource.File -> files?.file(source.name)?.let { BitmapFactory.decodeFile(it.path) }
+            ?.let { IconRenderer.render(BitmapDrawable(null, it), size, s.shape) }
+        is IconSource.PackDrawable -> packs.drawable(source.packageName, source.drawable)?.let { IconRenderer.render(it, size, s.shape) }
+        is IconSource.System -> system.icon(key)?.let { icon ->
+            val pack = source.wrapWith
+            if (pack == null || filter == null || filter.backs.isEmpty()) {
+                IconRenderer.render(icon, size, s.shape)
+            } else {
+                val back = filter.backs[abs(key.component.hashCode() % filter.backs.size)]
+                IconRenderer.wrap(
+                    icon = icon,
+                    back = packs.drawable(pack, back),
+                    mask = filter.mask?.let { packs.drawable(pack, it) },
+                    upon = filter.upon?.let { packs.drawable(pack, it) },
+                    scale = filter.scale,
+                    sizePx = size,
+                )
+            }
+        }
+    }
+
+    companion object {
+        /** Rendered a bit larger than displayed so icons stay crisp; scaled up with the size setting. */
+        const val ICON_SIZE_DP = 64
+    }
+}
+
+/** System icons through [LauncherApps], badged with the work-profile badge where it applies. */
+class AndroidSystemIcons(private val context: Context, private val launcherApps: LauncherApps) : SystemIcons {
+    private val userManager = context.getSystemService(UserManager::class.java)
+
+    override fun icon(key: AppKey): Drawable? {
         val user = userManager.userFor(key) ?: return null
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(key.component)
         val info = runCatching { launcherApps.resolveActivity(intent, user) }.getOrNull() ?: return null
-        return info.getBadgedIcon(0).toBitmap(iconSizePx, iconSizePx)
+        return info.getIcon(0)
     }
 
-    private companion object {
-        /** Rendered a bit larger than displayed so icons stay crisp when the size setting grows. */
-        const val ICON_SIZE_DP = 64
+    override fun badge(bitmap: Bitmap, key: AppKey): Bitmap {
+        val user = userManager.userFor(key) ?: return bitmap
+        if (user == Process.myUserHandle()) return bitmap
+        val badged = context.packageManager.getUserBadgedIcon(BitmapDrawable(context.resources, bitmap), user)
+        return badged.toBitmap(bitmap.width, bitmap.height)
     }
 }

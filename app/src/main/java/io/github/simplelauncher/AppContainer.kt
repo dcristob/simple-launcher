@@ -8,7 +8,10 @@ import io.github.simplelauncher.apps.CustomizationRepository
 import java.io.File
 import kotlinx.coroutines.withContext
 import io.github.simplelauncher.apps.LauncherAppsSource
+import io.github.simplelauncher.icons.AndroidSystemIcons
 import io.github.simplelauncher.icons.IconCache
+import io.github.simplelauncher.icons.IconPacks
+import kotlinx.coroutines.flow.map
 import io.github.simplelauncher.launch.AppActions
 import io.github.simplelauncher.layout.LayoutCleaner
 import io.github.simplelauncher.layout.LayoutRepository
@@ -40,7 +43,6 @@ class AppContainer(context: Context) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val launcherApps: LauncherApps = context.getSystemService(LauncherApps::class.java)
     val appSource = LauncherAppsSource(context)
-    val iconCache = IconCache(context, launcherApps)
     val appActions = AppActions(context, launcherApps)
     val database: LauncherDatabase =
         Room.databaseBuilder(context, LauncherDatabase::class.java, "launcher.db")
@@ -62,6 +64,16 @@ class AppContainer(context: Context) {
 
     /** Icon and label settings, applied live on home and in the drawer. */
     val appearance: StateFlow<Appearance> = settings.appearance.stateIn(appScope, SharingStarted.Eagerly, Appearance())
+    val iconPacks = IconPacks(context)
+    val iconCache = IconCache(
+        density = context.resources.displayMetrics.density,
+        packs = iconPacks,
+        files = iconFiles,
+        settings = settings.appearance.map { it.icons }.stateIn(appScope, SharingStarted.Eagerly, null),
+        overrides = customizations.all.stateIn(appScope, SharingStarted.Eagerly, null),
+        scope = appScope,
+        system = AndroidSystemIcons(context, launcherApps),
+    )
     val systemActions = SystemActions({ LauncherAccessibilityService.instance }, AndroidStatusBarPanels(context))
 
     /** The home grid's cell size in dp, set by the home screen once measured. */
@@ -90,7 +102,7 @@ class AppContainer(context: Context) {
             }
         }
         appScope.launch {
-            appSource.changes().collect { pkg -> if (pkg != null) iconCache.invalidate(pkg) else iconCache.clear() }
+            appSource.changes().collect { pkg -> if (pkg != null) iconCache.onPackageChanged(pkg) else iconCache.clear() }
         }
     }
 }

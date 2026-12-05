@@ -60,4 +60,26 @@ class IconStoreTest {
         store.get(key)
         assertEquals("icon", store.peek(key))
     }
+
+    @Test
+    fun invalidateKeyOnlyThatKey() = runTest {
+        val other = AppKey("com.x", "com.x.Other", 0)
+        val calls = mutableMapOf<AppKey, Int>()
+        val store = IconStore<String> { k -> calls[k] = (calls[k] ?: 0) + 1; "icon" }
+        store.get(key)
+        store.get(other)
+        store.invalidate(key)
+        store.get(key)
+        store.get(other)
+        assertEquals(2, calls[key])
+        assertEquals(1, calls[other])
+    }
+
+    @Test
+    fun loadsOncePerKey() = runTest {
+        var calls = 0
+        val store = IconStore<String> { calls++; "icon" }
+        repeat(3) { store.get(key) }
+        assertEquals(1, calls)
+    }
 }

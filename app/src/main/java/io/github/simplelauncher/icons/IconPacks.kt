@@ -16,7 +16,7 @@ data class IconPackInfo(val packageName: String, val label: String)
  * Installed ADW/Nova-standard icon packs. A pack's `appfilter.xml` is parsed once and kept until
  * [invalidate] (its package changed). Every call tolerates a pack that vanished or is broken.
  */
-class IconPacks(context: Context) {
+class IconPacks(context: Context) : IconPackSource {
 
     private val pm = context.packageManager
     private val densityDpi = context.resources.displayMetrics.densityDpi
@@ -33,15 +33,15 @@ class IconPacks(context: Context) {
     }
 
     /** The pack's mappings, or null if it isn't installed. Blocking the first time. */
-    fun filter(packageName: String): AppFilter? =
+    override fun filter(packageName: String): AppFilter? =
         filters[packageName] ?: loadFilter(packageName)?.also { filters[packageName] = it }
 
-    fun invalidate(packageName: String) {
+    override fun invalidate(packageName: String) {
         filters.remove(packageName)
     }
 
     /** One of the pack's drawables, or null if it doesn't exist or can't be loaded. Blocking. */
-    fun drawable(packageName: String, name: String): Drawable? = runCatching {
+    override fun drawable(packageName: String, name: String): Drawable? = runCatching {
         val res = resources(packageName) ?: return null
         val id = res.getIdentifier(name, "drawable", packageName).takeIf { it != 0 }
             ?: res.getIdentifier(name, "mipmap", packageName).takeIf { it != 0 }
