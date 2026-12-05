@@ -1,0 +1,63 @@
+package io.github.simplelauncher.apps
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.core.graphics.scale
+import java.io.File
+import java.io.InputStream
+import java.util.UUID
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/**
+ * Icons the user picked from their images, kept as PNGs in [dir] (app-private, so a backup can zip
+ * the folder). Only plain names made here are ever resolved: a stored name can't reach other files.
+ */
+class CustomIconFiles(private val dir: File) {
+
+    /** Saves the image in [input], downscaled to at most [MAX_PX]; its file name, or null if it isn't an image. */
+    fun import(input: InputStream): String? {
+        val bytes = runCatching { input.use { it.readBytes() } }.getOrNull() ?: return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_PX) sample *= 2
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+            ?: return null
+        val factor = MAX_PX.toFloat() / max(decoded.width, decoded.height)
+        val bitmap = if (factor < 1f) {
+            decoded.scale((decoded.width * factor).roundToInt().coerceAtLeast(1), (decoded.height * factor).roundToInt().coerceAtLeast(1))
+        } else {
+            decoded
+        }
+        dir.mkdirs()
+        val name = "${UUID.randomUUID()}.png"
+        val ok = runCatching { File(dir, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }.getOrDefault(false)
+        if (!ok) {
+            File(dir, name).delete()
+            return null
+        }
+        return name
+    }
+
+    /** The file for [name], or null if the name isn't one of ours or the file is gone. */
+    fun file(name: String): File? {
+        if (!NAME.matches(name)) return null
+        return File(dir, name).takeIf { it.isFile }
+    }
+
+    fun delete(name: String) {
+        file(name)?.delete()
+    }
+
+    /** Deletes every file not in [keep] (left behind by a crash between saving and storing). */
+    fun sweep(keep: Set<String>) {
+        dir.listFiles()?.forEach { if (it.name !in keep) it.delete() }
+    }
+
+    private companion object {
+        const val MAX_PX = 192
+        val NAME = Regex("""[A-Za-z0-9-]+\.png""")
+    }
+}

@@ -178,4 +178,70 @@ class MigrationTest {
         val id = repo.items.first().single { it.appKey == key("new") }.id
         assertTrue("new id $id must be > 22", id > 22)
     }
+
+    /** A v3 database: the v2 rows plus widget 30 (host ID 7) on page 0. */
+    private fun createV3() {
+        helper.createDatabase(name, 3).apply {
+            execSQL(row2(5, "DESKTOP", 0, 0, 0, "APP", "a", null))
+            execSQL(row2(9, "DOCK", 0, 1, 0, "APP", "b", null))
+            execSQL(row2(20, "DESKTOP", 1, 2, 3, "FOLDER", null, null))
+            execSQL(row2(21, "FOLDER", 0, 0, 0, "APP", "c", 20))
+            execSQL(row2(22, "FOLDER", 0, 1, 0, "APP", "d", 20))
+            execSQL(
+                "INSERT INTO home_items (id, container, page, x, y, spanX, spanY, kind, appKey, packageName, userSerial, folderId, appWidgetId, widgetProvider) " +
+                    "VALUES (30, 'DESKTOP', 0, 1, 1, 2, 2, 'WIDGET', NULL, 'w.p', 0, NULL, 7, 'w.p/w.p.Clock')",
+            )
+            execSQL("INSERT INTO folders (id, name, swipeAction, swipeEntryId, coverMode) VALUES (20, 'Games', 'ACTION:LOCK_SCREEN', NULL, 1)")
+            execSQL("INSERT INTO layout_meta (id, pageCount) VALUES (0, 2)")
+            close()
+        }
+    }
+
+    @Test
+    fun migrate3To4_keepsEverything() {
+        createV3()
+        val db = helper.runMigrationsAndValidate(name, 4, true, *ALL_MIGRATIONS)
+        val rows = db.query(
+            "SELECT id, container, page, x, y, spanX, spanY, kind, appKey, folderId, appWidgetId, widgetProvider FROM home_items ORDER BY id",
+        ).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    add(
+                        listOf(
+                            c.getLong(0), c.getString(1), c.getInt(2), c.getInt(3), c.getInt(4), c.getInt(5), c.getInt(6),
+                            c.getString(7), c.getString(8), if (c.isNull(9)) null else c.getLong(9),
+                            if (c.isNull(10)) null else c.getInt(10), c.getString(11),
+                        ),
+                    )
+                }
+            }
+        }
+        assertEquals(
+            listOf(
+                listOf(5L, "DESKTOP", 0, 0, 0, 1, 1, "APP", key("a").flatten(), null, null, null),
+                listOf(9L, "DOCK", 0, 1, 0, 1, 1, "APP", key("b").flatten(), null, null, null),
+                listOf(20L, "DESKTOP", 1, 2, 3, 1, 1, "FOLDER", null, null, null, null),
+                listOf(21L, "FOLDER", 0, 0, 0, 1, 1, "APP", key("c").flatten(), 20L, null, null),
+                listOf(22L, "FOLDER", 0, 1, 0, 1, 1, "APP", key("d").flatten(), 20L, null, null),
+                listOf(30L, "DESKTOP", 0, 1, 1, 2, 2, "WIDGET", null, null, 7, "w.p/w.p.Clock"),
+            ),
+            rows,
+        )
+        db.query("SELECT name, swipeAction, coverMode FROM folders WHERE id = 20").use { c ->
+            c.moveToFirst()
+            assertEquals(listOf("Games", "ACTION:LOCK_SCREEN", 1), listOf(c.getString(0), c.getString(1), c.getInt(2)))
+        }
+        db.query("SELECT pageCount FROM layout_meta WHERE id = 0").use { c -> c.moveToFirst(); assertEquals(2, c.getInt(0)) }
+        db.query("SELECT COUNT(*) FROM app_customizations").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+        db.close()
+    }
+
+    @Test
+    fun migrate1To4_productionMigrationsOpenWithRoom() = runTest {
+        createV1()
+        val database = openWithRoom()
+        val items = LayoutRepository(database).items.first()
+        assertEquals(listOf(5L, 9L, 12L), items.map { it.id }.sorted())
+        assertTrue(io.github.simplelauncher.apps.CustomizationRepository(database).all.first().isEmpty())
+    }
 }

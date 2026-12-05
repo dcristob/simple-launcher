@@ -44,5 +44,23 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+/**
+ * v3 → v4: per-app customizations (names, icons, hidden). A new table only; nothing in the layout
+ * changes. SQL as in schemas/…/4.json.
+ */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `app_customizations` (`appKey` TEXT NOT NULL, `packageName` TEXT NOT NULL, " +
+                "`userSerial` INTEGER NOT NULL, `label` TEXT, `iconPack` TEXT, `iconDrawable` TEXT, `iconFile` TEXT, " +
+                "`hidden` INTEGER NOT NULL, PRIMARY KEY(`appKey`))",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_app_customizations_packageName_userSerial` " +
+                "ON `app_customizations` (`packageName`, `userSerial`)",
+        )
+    }
+}
+
 /** Every migration, in order. Production and tests use this same list. */
-val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)

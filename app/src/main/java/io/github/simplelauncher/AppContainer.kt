@@ -3,6 +3,10 @@ package io.github.simplelauncher
 import android.content.Context
 import android.content.pm.LauncherApps
 import io.github.simplelauncher.apps.AppRepository
+import io.github.simplelauncher.apps.CustomIconFiles
+import io.github.simplelauncher.apps.CustomizationRepository
+import java.io.File
+import kotlinx.coroutines.withContext
 import io.github.simplelauncher.apps.LauncherAppsSource
 import io.github.simplelauncher.icons.IconCache
 import io.github.simplelauncher.launch.AppActions
@@ -43,6 +47,8 @@ class AppContainer(context: Context) {
             .addMigrations(*ALL_MIGRATIONS)
             .build()
     val layoutRepository = LayoutRepository(database)
+    val customizations = CustomizationRepository(database)
+    val iconFiles = CustomIconFiles(File(context.filesDir, "icons"))
 
     /** The one settings DataStore of this process; both activities share it. */
     val settings = SettingsRepository(
@@ -67,6 +73,18 @@ class AppContainer(context: Context) {
             widgetPresence = widgets::presence,
             providerChanges = widgetHost.providerChanges,
         ).start()
+        appScope.launch(Dispatchers.IO) {
+            // Images left behind by a crash between saving one and storing its name.
+            runCatching { iconFiles.sweep(customizations.imageFiles()) }
+        }
+        appScope.launch {
+            appSource.removals().collect { removal ->
+                runCatching {
+                    customizations.removePackage(removal.packageName, removal.userSerial)
+                        .forEach { withContext(Dispatchers.IO) { iconFiles.delete(it) } }
+                }
+            }
+        }
         appScope.launch {
             appSource.changes().collect { pkg -> if (pkg != null) iconCache.invalidate(pkg) else iconCache.clear() }
         }
