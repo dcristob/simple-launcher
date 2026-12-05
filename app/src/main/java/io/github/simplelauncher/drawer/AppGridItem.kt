@@ -4,6 +4,8 @@ import android.graphics.Rect
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -54,6 +56,9 @@ import io.github.simplelauncher.launch.AppActions
 /** Drawer icons' size at 100%. */
 private val DRAWER_ICON_SIZE = 48.dp
 
+/** List-layout icons' size at 100%. */
+private val LIST_ICON_SIZE = 40.dp
+
 @Composable
 fun AppGridItem(
     app: AppInfo,
@@ -63,39 +68,39 @@ fun AppGridItem(
     onDragOut: () -> Unit,
     onAddToHome: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The drawer's list layout: icon and name side by side, one app per line. */
+    list: Boolean = false,
 ) {
     val drag = LocalDragController.current
     val icon by rememberAppIcon(app.key, iconCache)
-    val iconSize = iconSize(DRAWER_ICON_SIZE)
+    val iconSize = iconSize(if (list) LIST_ICON_SIZE else DRAWER_ICON_SIZE)
     var bounds by remember { mutableStateOf<Rect?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
 
     Box(modifier) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .fillMaxWidth()
-                .longPressDrag(
-                    onTap = {
-                        actions.launch(app.key, bounds)
-                        onLaunched()
-                    },
-                    onLongPress = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        menuOpen = true
-                    },
-                    onDragStart = { at ->
-                        menuOpen = false
-                        onDragOut()
-                        drag.start(DragSubject(ItemContent.App(app.key), null, DragSource.DRAWER), at)
-                    },
-                    onDrag = drag::move,
-                    onDragEnd = drag::finish,
-                    onDragCancel = drag::cancel,
-                )
-                .padding(vertical = 8.dp),
-        ) {
+        val gestures = Modifier
+            .fillMaxWidth()
+            .longPressDrag(
+                onTap = {
+                    actions.launch(app.key, bounds)
+                    onLaunched()
+                },
+                onLongPress = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    menuOpen = true
+                },
+                onDragStart = { at ->
+                    menuOpen = false
+                    onDragOut()
+                    drag.start(DragSubject(ItemContent.App(app.key), null, DragSource.DRAWER), at)
+                },
+                onDrag = drag::move,
+                onDragEnd = drag::finish,
+                onDragCancel = drag::cancel,
+            )
+        val showLabel = LocalAppearance.current.label(LabelArea.DRAWER).show
+        val iconBox: @Composable () -> Unit = {
             Box(
                 Modifier
                     .size(iconSize)
@@ -106,9 +111,28 @@ fun AppGridItem(
             ) {
                 icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(iconSize)) }
             }
-            if (LocalAppearance.current.label(LabelArea.DRAWER).show) {
-                Spacer(Modifier.height(4.dp))
-                AppLabel(app.label, LabelArea.DRAWER, Modifier.padding(horizontal = 4.dp))
+        }
+        if (list) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().then(gestures).padding(horizontal = 8.dp, vertical = 6.dp),
+            ) {
+                iconBox()
+                if (showLabel) {
+                    Spacer(Modifier.width(16.dp))
+                    AppLabel(app.label, LabelArea.DRAWER, Modifier.weight(1f), textAlign = TextAlign.Start)
+                }
+            }
+        } else {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth().then(gestures).padding(vertical = 8.dp),
+            ) {
+                iconBox()
+                if (showLabel) {
+                    Spacer(Modifier.height(4.dp))
+                    AppLabel(app.label, LabelArea.DRAWER, Modifier.padding(horizontal = 4.dp))
+                }
             }
         }
         AppMenu(

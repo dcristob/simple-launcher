@@ -20,7 +20,7 @@ val LocalAppearance = staticCompositionLocalOf { Appearance() }
 
 /** An app or folder label styled for [area]; nothing at all when that area's labels are off. */
 @Composable
-fun AppLabel(text: String, area: LabelArea, modifier: Modifier = Modifier) {
+fun AppLabel(text: String, area: LabelArea, modifier: Modifier = Modifier, textAlign: TextAlign = TextAlign.Center) {
     val style = LocalAppearance.current.label(area)
     if (!style.show) return
     val color = style.color?.let { Color(it) } ?: defaultLabelColor(area)
@@ -34,7 +34,7 @@ fun AppLabel(text: String, area: LabelArea, modifier: Modifier = Modifier) {
         ),
         maxLines = style.maxLines,
         overflow = TextOverflow.Ellipsis,
-        textAlign = TextAlign.Center,
+        textAlign = textAlign,
         modifier = modifier,
     )
 }

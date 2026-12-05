@@ -10,6 +10,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
+import io.github.simplelauncher.ui.LocalAppearance
+import io.github.simplelauncher.settings.SearchPosition
+import io.github.simplelauncher.settings.DrawerLayout
+import io.github.simplelauncher.apps.AppInfo
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -113,13 +121,30 @@ fun DrawerScreen(
         }
     }
 
-    Column(
-        modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f))
-            .statusBarsPadding()
-            .imePadding(),
-    ) {
+    val style = LocalAppearance.current.drawer
+    val rowApps by viewModel.rowApps.collectAsStateWithLifecycle()
+    val background = (style.color?.let { Color(it or 0xFF000000) } ?: MaterialTheme.colorScheme.surface)
+        .copy(alpha = style.opacity / 100f)
+    val list = style.layout == DrawerLayout.LIST
+    val launchItem: @Composable (AppInfo, Boolean, Modifier) -> Unit = { app, asList, itemModifier ->
+        AppGridItem(
+            app = app,
+            iconCache = container.iconCache,
+            actions = container.appActions,
+            onLaunched = closeOnLaunch,
+            onDragOut = {
+                keyboard?.hide()
+                onDragOut()
+            },
+            onAddToHome = {
+                keyboard?.hide()
+                onAddToHome(app.key)
+            },
+            list = asList,
+            modifier = itemModifier,
+        )
+    }
+    val searchField: @Composable (Modifier) -> Unit = { fieldModifier ->
         TextField(
             value = query,
             onValueChange = viewModel::onQueryChange,
@@ -147,36 +172,48 @@ fun DrawerScreen(
                     }
                 },
             ),
-            modifier = Modifier
+            modifier = fieldModifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .focusRequester(focusRequester),
         )
+    }
+
+    Column(
+        modifier
+            .fillMaxSize()
+            .background(background)
+            .statusBarsPadding()
+            .imePadding(),
+    ) {
+        if (style.search == SearchPosition.TOP) searchField(Modifier)
         LazyVerticalGrid(
-            columns = GridCells.Fixed(5),
+            columns = GridCells.Fixed(if (list) 1 else style.columns),
             state = gridState,
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .fillMaxWidth()
                 .nestedScroll(pullToClose)
-                .navigationBarsPadding(),
+                .then(if (style.search == SearchPosition.TOP) Modifier.navigationBarsPadding() else Modifier),
         ) {
-            items(results, key = { it.key.flatten() }) { app ->
-                AppGridItem(
-                    app = app,
-                    iconCache = container.iconCache,
-                    actions = container.appActions,
-                    onLaunched = closeOnLaunch,
-                    onDragOut = {
-                        keyboard?.hide()
-                        onDragOut()
-                    },
-                    onAddToHome = {
-                        keyboard?.hide()
-                        onAddToHome(app.key)
-                    },
-                )
+            // Recent or frequent apps, one row above the rest; not while searching.
+            if (query.isEmpty() && rowApps.isNotEmpty()) {
+                item(key = ROW_KEY, span = { GridItemSpan(maxLineSpan) }) {
+                    Row(Modifier.fillMaxWidth().testTag(DRAWER_ROW_TAG)) {
+                        val shown = rowApps.take(style.columns)
+                        shown.forEach { app -> launchItem(app, false, Modifier.weight(1f)) }
+                        repeat(style.columns - shown.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
             }
+            items(results, key = { it.key.flatten() }) { app -> launchItem(app, list, Modifier) }
         }
+        if (style.search == SearchPosition.BOTTOM) searchField(Modifier.navigationBarsPadding())
     }
 }
+
+/** Test tag of the recent/frequent apps row. */
+const val DRAWER_ROW_TAG = "drawer_row"
+private const val ROW_KEY = "drawer-row"
+

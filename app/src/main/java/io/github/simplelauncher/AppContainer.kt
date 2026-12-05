@@ -5,6 +5,8 @@ import android.content.pm.LauncherApps
 import io.github.simplelauncher.apps.AppRepository
 import io.github.simplelauncher.apps.CustomIconFiles
 import io.github.simplelauncher.apps.CustomizationCleaner
+import io.github.simplelauncher.drawer.LaunchHistoryRepository
+import io.github.simplelauncher.settings.DrawerRow
 import io.github.simplelauncher.apps.CustomizationRepository
 import java.io.File
 import kotlinx.coroutines.withContext
@@ -64,6 +66,13 @@ class AppContainer(context: Context) {
         },
     )
 
+    /** Launches for the drawer's recent/frequent row, in their own file; recorded only while the row is on. */
+    val launchHistory = LaunchHistoryRepository(
+        settingsDataStore(CoroutineScope(appScope.coroutineContext + Dispatchers.IO)) {
+            File(context.filesDir, "datastore/usage.preferences_pb")
+        },
+    )
+
     /** The home grid and dock size; null until the settings have been read (layout writes wait for it). */
     val layoutConfig: StateFlow<LayoutConfig?> =
         settings.appearance.map { it.layout }.stateIn(appScope, SharingStarted.Eagerly, null)
@@ -97,6 +106,9 @@ class AppContainer(context: Context) {
     val widgets = AndroidWidgets(context, widgetHost) { cellSize.value }
 
     init {
+        appActions.onLaunched = { key ->
+            if (appearance.value.drawer.row != DrawerRow.OFF) appScope.launch { launchHistory.record(key) }
+        }
         appScope.launch {
             // Repairs a layout that doesn't fit the stored grid (a crash between fitting and saving, a restore).
             val config = layoutConfig.filterNotNull().first()

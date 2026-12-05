@@ -23,7 +23,11 @@ class AppActions(private val context: Context, private val launcherApps: Launche
     fun launch(key: AppKey, sourceBounds: Rect?) = guarded {
         val user = userManager.userFor(key) ?: throw ActivityNotFoundException()
         launcherApps.startMainActivity(key.component, user, sourceBounds, null)
+        onLaunched(key)
     }
+
+    /** Called after each successful launch (the drawer's recent/frequent row records it). */
+    var onLaunched: (AppKey) -> Unit = {}
 
     fun openAppInfo(key: AppKey) = guarded {
         val user = userManager.userFor(key) ?: throw ActivityNotFoundException()

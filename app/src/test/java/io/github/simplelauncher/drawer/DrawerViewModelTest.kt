@@ -96,4 +96,22 @@ class DrawerViewModelTest {
         assertEquals(emptyList<String>(), labels(vm.results.value))
         assertNull(vm.topResult())
     }
+
+    @Test
+    fun hiddenAppsNotInRow() = runTest(dispatcher) {
+        val hidden = app("Secret").copy(hidden = true)
+        val source = MutableStateFlow(listOf(app("Maps"), hidden))
+        val launches = MutableStateFlow(listOf(Launch(hidden.key, 9, 9), Launch(app("Maps").key, 1, 1)))
+        val vm = DrawerViewModel(source, launches, MutableStateFlow(io.github.simplelauncher.settings.DrawerRow.FREQUENT))
+        advanceUntilIdle()
+        assertEquals(listOf("Maps"), labels(vm.rowApps.value))
+    }
+
+    @Test
+    fun rowEmptyWhenOff() = runTest(dispatcher) {
+        val launches = MutableStateFlow(listOf(Launch(app("Maps").key, 1, 1)))
+        val vm = DrawerViewModel(apps, launches, MutableStateFlow(io.github.simplelauncher.settings.DrawerRow.OFF))
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), labels(vm.rowApps.value))
+    }
 }
