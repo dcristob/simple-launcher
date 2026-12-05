@@ -108,7 +108,10 @@ class AppContainer(context: Context) {
         ).start()
         appScope.launch(Dispatchers.IO) {
             // Images left behind by a crash between saving one and storing its name.
-            runCatching { iconFiles.sweep(customizations.imageFiles()) }
+            runCatching { iconFiles.sweep(customizations.imageFiles() + layoutRepository.folderIconFiles()) }
+        }
+        appScope.launch {
+            layoutRepository.deletedFolderFiles.collect { name -> withContext(Dispatchers.IO) { runCatching { iconFiles.delete(name) } } }
         }
         CustomizationCleaner(appSource, customizations, appScope) { iconFiles.delete(it) }.start()
         appScope.launch {

@@ -244,4 +244,36 @@ class MigrationTest {
         assertEquals(listOf(5L, 9L, 12L), items.map { it.id }.sorted())
         assertTrue(io.github.simplelauncher.apps.CustomizationRepository(database).all.first().isEmpty())
     }
+
+    private fun createV4() {
+        createV3()
+        helper.runMigrationsAndValidate(name, 4, true, *ALL_MIGRATIONS).apply {
+            execSQL(
+                "INSERT INTO app_customizations (appKey, packageName, userSerial, label, iconPack, iconDrawable, iconFile, hidden) " +
+                    "VALUES ('${key("a").flatten()}', 'a', 0, 'Mail', NULL, NULL, NULL, 0)",
+            )
+            close()
+        }
+    }
+
+    @Test
+    fun migrate4To5_keepsEverything() {
+        createV4()
+        val db = helper.runMigrationsAndValidate(name, 5, true, *ALL_MIGRATIONS)
+        db.query("SELECT name, swipeAction, coverMode, iconPack, iconDrawable, iconFile FROM folders WHERE id = 20").use { c ->
+            c.moveToFirst()
+            assertEquals(listOf("Games", "ACTION:LOCK_SCREEN", 1), listOf(c.getString(0), c.getString(1), c.getInt(2)))
+            assertTrue(c.isNull(3) && c.isNull(4) && c.isNull(5))
+        }
+        db.query("SELECT COUNT(*) FROM home_items").use { c -> c.moveToFirst(); assertEquals(6, c.getInt(0)) }
+        db.query("SELECT label FROM app_customizations").use { c -> c.moveToFirst(); assertEquals("Mail", c.getString(0)) }
+        db.close()
+    }
+
+    @Test
+    fun migrate1To5_productionMigrationsOpenWithRoom() = runTest {
+        createV1()
+        val database = openWithRoom()
+        assertEquals(listOf(5L, 9L, 12L), LayoutRepository(database).items.first().map { it.id }.sorted())
+    }
 }

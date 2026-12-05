@@ -9,7 +9,7 @@ import androidx.room.RoomDatabase
  */
 @Database(
     entities = [HomeItemEntity::class, LayoutMetaEntity::class, FolderEntity::class, AppCustomizationEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class LauncherDatabase : RoomDatabase() {

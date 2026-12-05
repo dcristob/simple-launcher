@@ -12,4 +12,8 @@ data class FolderEntity(
     val swipeAction: String,
     val swipeEntryId: Long?,
     val coverMode: Boolean,
+    /** A custom icon: [iconPack] + [iconDrawable] (an icon pack drawable), or [iconFile] (an image in filesDir/icons). */
+    val iconPack: String? = null,
+    val iconDrawable: String? = null,
+    val iconFile: String? = null,
 )

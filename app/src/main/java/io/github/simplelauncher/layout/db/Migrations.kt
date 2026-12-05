@@ -62,5 +62,17 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
+/**
+ * v4 → v5: a custom icon per folder (an icon pack drawable or an image). Three nullable columns on
+ * `folders`; existing folders keep their preview. SQL as in schemas/…/5.json.
+ */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `folders` ADD COLUMN `iconPack` TEXT")
+        db.execSQL("ALTER TABLE `folders` ADD COLUMN `iconDrawable` TEXT")
+        db.execSQL("ALTER TABLE `folders` ADD COLUMN `iconFile` TEXT")
+    }
+}
+
 /** Every migration, in order. Production and tests use this same list. */
-val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)

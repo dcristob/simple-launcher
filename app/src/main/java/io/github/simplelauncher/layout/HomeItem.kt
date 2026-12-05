@@ -1,6 +1,7 @@
 package io.github.simplelauncher.layout
 
 import io.github.simplelauncher.apps.AppKey
+import io.github.simplelauncher.apps.IconOverride
 import io.github.simplelauncher.gestures.LauncherAction
 import io.github.simplelauncher.widget.WidgetProvider
 
@@ -17,6 +18,8 @@ sealed interface ItemContent {
         val entries: List<FolderEntry>,
         val swipe: SwipeAction = SwipeAction.FirstApp,
         val coverMode: Boolean = false,
+        /** A custom icon in place of the preview; null draws the preview (or the cover app). */
+        val icon: IconOverride? = null,
     ) : ItemContent
 
     /** A widget from [provider]. [appWidgetId] null means "needs setup" (restored, or unbound). */

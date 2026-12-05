@@ -1,6 +1,9 @@
 package io.github.simplelauncher.layout
 
-import androidx.room.withTransaction
+import androidx.room.withTransaction as roomTransaction
+import io.github.simplelauncher.apps.IconOverride
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import io.github.simplelauncher.apps.AppKey
 import io.github.simplelauncher.gestures.ActionCodec
 import io.github.simplelauncher.gestures.LauncherAction
@@ -22,6 +25,34 @@ class LayoutRepository(private val db: LauncherDatabase, private val configs: Fl
 
     /** A layout with a fixed grid (tests, and code that never changes it). */
     constructor(db: LauncherDatabase, config: LayoutConfig = LayoutConfig()) : this(db, flowOf(config))
+
+    private val pendingFiles = mutableListOf<String>()
+    private val deletedFiles = MutableSharedFlow<String>(extraBufferCapacity = 64)
+
+    /** Image files of custom folder icons whose folder was deleted, emitted after the change is committed. */
+    val deletedFolderFiles: SharedFlow<String> = deletedFiles
+
+    /**
+     * Room's transaction, then the custom icon files of folders it deleted go to [deletedFolderFiles].
+     * (Shadows Room's `withTransaction` so every operation here gets it, `return@withTransaction` included.)
+     */
+    private suspend fun <R> LauncherDatabase.withTransaction(block: suspend () -> R): R {
+        val result = try {
+            roomTransaction(block)
+        } catch (e: Throwable) {
+            synchronized(pendingFiles) { pendingFiles.clear() }
+            throw e
+        }
+        val files = synchronized(pendingFiles) { pendingFiles.toList().also { pendingFiles.clear() } }
+        files.forEach { deletedFiles.emit(it) }
+        return result
+    }
+
+    /** Deletes a folder's own row (settings), remembering its custom image for [deletedFolderFiles]. */
+    private suspend fun deleteFolderMeta(id: Long) {
+        dao.allFolders().firstOrNull { it.id == id }?.iconFile?.let { synchronized(pendingFiles) { pendingFiles += it } }
+        dao.deleteFolder(id)
+    }
 
     /** The grid in force; operations wait for it (it is null until the settings are read). */
     private suspend fun config(): LayoutConfig = configs.filterNotNull().first()
@@ -189,8 +220,9 @@ class LayoutRepository(private val db: LauncherDatabase, private val configs: Fl
             is SwipeAction.App -> SWIPE_APP to swipe.entryId
             is SwipeAction.Global -> SWIPE_ACTION_PREFIX + ActionCodec.encode(swipe.action) to null
         }
-        val folder = FolderEntity(folderId, name.trim(), action, entryId, coverMode)
-        if (dao.allFolders().any { it.id == folderId }) dao.updateFolder(folder) else dao.insertFolder(folder)
+        val old = dao.allFolders().firstOrNull { it.id == folderId }
+        val folder = FolderEntity(folderId, name.trim(), action, entryId, coverMode, old?.iconPack, old?.iconDrawable, old?.iconFile)
+        if (old != null) dao.updateFolder(folder) else dao.insertFolder(folder)
         tidyInTx()
     }
 
@@ -199,7 +231,7 @@ class LayoutRepository(private val db: LauncherDatabase, private val configs: Fl
         val row = dao.allItems().firstOrNull { it.id == id } ?: return@withTransaction
         if (row.kind == HomeItemEntity.KIND_FOLDER) {
             dao.deleteFolderEntries(id)
-            dao.deleteFolder(id)
+            deleteFolderMeta(id)
         }
         dao.delete(id)
         tidyInTx()
@@ -243,6 +275,20 @@ class LayoutRepository(private val db: LauncherDatabase, private val configs: Fl
             tidyInTx()
         }
     }
+
+    /** Sets or clears a folder's custom icon; returns the image file it replaced (the caller deletes it). */
+    suspend fun setFolderIcon(folderId: Long, icon: IconOverride?): String? = db.withTransaction {
+        if (dao.allItems().none { it.id == folderId && it.kind == HomeItemEntity.KIND_FOLDER }) return@withTransaction null
+        val old = dao.allFolders().firstOrNull { it.id == folderId } ?: FolderEntity(folderId, "", SWIPE_FIRST_APP, null, false)
+        val pack = icon as? IconOverride.Pack
+        val file = (icon as? IconOverride.Image)?.file
+        val updated = old.copy(iconPack = pack?.packageName, iconDrawable = pack?.drawable, iconFile = file)
+        if (dao.allFolders().any { it.id == folderId }) dao.updateFolder(updated) else dao.insertFolder(updated)
+        old.iconFile?.takeIf { it != file }
+    }
+
+    /** Every custom folder icon image in use (kept by the start-up sweep). */
+    suspend fun folderIconFiles(): Set<String> = dao.allFolders().mapNotNull { it.iconFile }.toSet()
 
     /**
      * Fits every home and dock item into [config] ([LayoutFit]): nothing is deleted; what doesn't fit
@@ -308,7 +354,7 @@ class LayoutRepository(private val db: LauncherDatabase, private val configs: Fl
                 .sortedWith(compareBy({ it.x }, { it.id }))
             if (entries.isEmpty()) {
                 dao.delete(folder.id)
-                dao.deleteFolder(folder.id)
+                deleteFolderMeta(folder.id)
                 continue
             }
             entries.forEachIndexed { rank, e -> if (e.x != rank) dao.setRank(e.id, rank) }
@@ -386,6 +432,11 @@ class LayoutRepository(private val db: LauncherDatabase, private val configs: Fl
             else -> globalSwipe(meta.swipeAction)
         },
         coverMode = meta?.coverMode ?: false,
+        icon = when {
+            meta?.iconFile != null -> IconOverride.Image(meta.iconFile)
+            meta?.iconPack != null && meta.iconDrawable != null -> IconOverride.Pack(meta.iconPack, meta.iconDrawable)
+            else -> null
+        },
     )
 
     private companion object {

@@ -6,6 +6,7 @@ import io.github.simplelauncher.gestures.LauncherAction
 import io.github.simplelauncher.layout.db.HomeItemEntity
 import io.github.simplelauncher.layout.db.LauncherDatabase
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -266,5 +267,43 @@ class FolderRepositoryTest {
         repo.remove(entryId("b"))
         assertEquals(SwipeAction.Global(LauncherAction.LockScreen), folder().swipe)
         assertEquals("a,c", names())
+    }
+
+    @Test fun folderIconReplacedReturnsOldFile() = runTest {
+        makeFolder("a", "b")
+        val id = folderItem().id
+        assertNull(repo.setFolderIcon(id, io.github.simplelauncher.apps.IconOverride.Image("a.png")))
+        assertEquals("a.png", repo.setFolderIcon(id, io.github.simplelauncher.apps.IconOverride.Pack("p", "d")))
+        assertEquals(io.github.simplelauncher.apps.IconOverride.Pack("p", "d"), folder().icon)
+        assertNull(repo.setFolderIcon(id, null))
+        assertNull(folder().icon)
+    }
+
+    @Test fun emptyFolderDeletionReturnsFile() = runTest {
+        makeFolder("a", "b")
+        repo.setFolderIcon(folderItem().id, io.github.simplelauncher.apps.IconOverride.Image("f.png"))
+        val files = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val job = backgroundScope.launch(kotlinx.coroutines.Dispatchers.Unconfined) { repo.deletedFolderFiles.collect { files += it } }
+        repo.remove(entryId("a"))
+        repo.remove(entryId("b"))
+        assertTrue(items().none { it.content is ItemContent.Folder })
+        assertEquals(listOf("f.png"), files.toList())
+        job.cancel()
+    }
+
+    @Test fun removingFolderReturnsFile() = runTest {
+        makeFolder("a", "b")
+        repo.setFolderIcon(folderItem().id, io.github.simplelauncher.apps.IconOverride.Image("g.png"))
+        val files = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val job = backgroundScope.launch(kotlinx.coroutines.Dispatchers.Unconfined) { repo.deletedFolderFiles.collect { files += it } }
+        repo.remove(folderItem().id)
+        assertEquals(listOf("g.png"), files.toList())
+        job.cancel()
+    }
+
+    @Test fun sweepKeepsFolderFiles() = runTest {
+        makeFolder("a", "b")
+        repo.setFolderIcon(folderItem().id, io.github.simplelauncher.apps.IconOverride.Image("f.png"))
+        assertEquals(setOf("f.png"), repo.folderIconFiles())
     }
 }
