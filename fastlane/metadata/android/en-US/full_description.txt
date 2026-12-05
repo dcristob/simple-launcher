@@ -1,0 +1,10 @@
+Simple Launcher is a lightweight Android home screen with a lot of personalization — and no ads, no tracking, and no internet permission, ever.
+
+Features:
+• App drawer with instant, accent-insensitive search
+• Long-press any app for its shortcuts, app info or uninstall
+• Folders on the home screen and in the dock, with swipe gestures (coming soon)
+• Global gestures such as double-tap to lock (coming soon)
+• Widgets, icon packs, and styling for labels, dock, drawer and folders (coming soon)
+
+Open source under the GPLv3.

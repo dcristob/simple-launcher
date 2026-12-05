@@ -1,0 +1,50 @@
+# Simple Launcher
+
+A simple Android home-screen launcher with a lot of personalization — and no ads, no tracking, ever.
+
+Simple Launcher exists because a long-time favourite launcher was sold and started showing ads even to people who had paid for it, and none of the alternatives had everything we relied on: double-tap to lock, folder gestures, folders in the dock, and deep customization. This is a launcher you can keep: it's open source under the GPLv3, so it can never be taken closed and filled with ads.
+
+## Features
+
+| Feature | Status |
+|---|---|
+| App drawer with instant, accent-insensitive search | ✅ Milestone 1 |
+| Long-press menu: app shortcuts, app info, uninstall | ✅ Milestone 1 |
+| Home screen pages with a configurable grid, drag & drop | 🚧 Milestone 2 |
+| Dock with folders | 🚧 Milestone 2–3 |
+| Folders with swipe gestures (swipe up to launch, cover mode) | 🚧 Milestone 3 |
+| Global gestures (double-tap to lock, swipe up/down, pinch, …) | 🚧 Milestone 4 |
+| Widgets with resizing | 🚧 Milestone 5 |
+| Icon packs, label, dock, drawer and folder styling | 🚧 Milestone 6 |
+| Backup & restore | 🚧 Milestone 7 |
+| Import a Nova Launcher backup | 🚧 Milestone 8 |
+
+## Privacy
+
+**No internet permission, no ads, no analytics, no tracking — ever.** The app cannot talk to the network: it does not request the `INTERNET` permission, and CI fails any change that adds it. Everything stays on your device.
+
+## Building
+
+Requirements: JDK 17 and the Android SDK (set `sdk.dir` in `local.properties` or `ANDROID_HOME`).
+
+```sh
+./gradlew assembleDebug                 # build
+./gradlew testDebugUnitTest lintDebug   # unit tests and lint
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Then press Home on your phone and pick **Simple Launcher**, or make it the default directly:
+
+```sh
+adb shell cmd package set-home-activity io.github.simplelauncher/.home.HomeActivity
+```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+Copyright © 2026 the Simple Launcher contributors.
+
+Licensed under the [GNU General Public License v3.0](LICENSE) or (at your option) any later version.

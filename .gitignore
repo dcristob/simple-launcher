@@ -1,0 +1,26 @@
+# Gradle / Android
+.gradle/
+build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# IDE
+.idea/
+*.iml
+.kotlin/
+.vscode/
+
+# OS
+.DS_Store
+
+# Personal data — never commit launcher backups
+*.novabackup
+
+# Local agent workspace
+.superpowers/
