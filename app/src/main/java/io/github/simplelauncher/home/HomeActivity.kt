@@ -84,8 +84,12 @@ import io.github.simplelauncher.widget.WidgetCatalog
 import io.github.simplelauncher.widget.WidgetGroup
 import io.github.simplelauncher.widget.WidgetPicker
 import io.github.simplelauncher.widget.WidgetSpec
+import io.github.simplelauncher.widget.WidgetFrameState
+import io.github.simplelauncher.ui.LocalHomePresses
+import androidx.compose.runtime.mutableIntStateOf
 import io.github.simplelauncher.widget.CellSize
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -202,6 +206,10 @@ class HomeActivity : ComponentActivity() {
                 var homeMenu by remember { mutableStateOf<Offset?>(null) }
                 // The widget picker; hidden (still composed) while a widget dragged out of it is held.
                 var pickerOpen by rememberSaveable { mutableStateOf(false) }
+                // The widget whose resize frame is showing, and how many resizes were rejected (snaps it back).
+                var resizingWidget by remember { mutableStateOf<Long?>(null) }
+                var resizeRejections by remember { mutableIntStateOf(0) }
+                var homePresses by remember { mutableIntStateOf(0) }
                 var pickerHiddenByDrag by remember { mutableStateOf(false) }
                 var pickerDragged by remember { mutableStateOf<PickerWidget?>(null) }
                 val cellSize by container.cellSize.collectAsStateWithLifecycle()
@@ -252,6 +260,7 @@ class HomeActivity : ComponentActivity() {
                 val pageHold = remember { PageHold() }
                 LaunchedEffect(pageCount) { pageHold.onStoredPagesChanged(pageCount) }
                 val pagerState = rememberPagerState { pagerPageCount(pageCount, dragController.isDragging, pageHold.pages) }
+                LaunchedEffect(pagerState) { snapshotFlow { pagerState.currentPage }.collect { resizingWidget = null } }
                 // Set when a drag leaves the drawer, so the drawer stays invisible while it closes.
                 var drawerHiddenByDrag by remember { mutableStateOf(false) }
                 SideEffect {
@@ -310,6 +319,7 @@ class HomeActivity : ComponentActivity() {
                     if (!dragController.isDragging && drawerState == DrawerState.DRAGGING_OUT) closeDrawer()
                     // Likewise a folder that an app was dragged out of.
                     if (!dragController.isDragging && openFolder?.hiddenByDrag == true) openFolder = null
+                    if (dragController.isDragging) resizingWidget = null
                     // And the widget picker a widget was dragged out of.
                     if (!dragController.isDragging && pickerHiddenByDrag) {
                         pickerOpen = false
@@ -324,18 +334,31 @@ class HomeActivity : ComponentActivity() {
                 val currentHomeAction by rememberUpdatedState(bindings[Gesture.HOME_PRESSED])
                 val currentDrawerOpen by rememberUpdatedState(drawerOpen)
                 val currentFolderOpen by rememberUpdatedState(openFolder != null)
+                val currentPickerOpen by rememberUpdatedState(pickerOpen)
+                val currentFrameOpen by rememberUpdatedState(resizingWidget != null)
                 val currentCloseDrawer by rememberUpdatedState(closeDrawer)
                 DisposableEffect(Unit) {
                     val listener = Consumer<Intent> { intent ->
                         if (!intent.hasCategory(Intent.CATEGORY_HOME)) return@Consumer
                         val alreadyHome = isAlreadyHome(hasWindowFocus(), intent.flags)
                         dragController.cancel()
-                        when (homeIntentAction(currentDialogOpen, currentDrawerOpen, currentFolderOpen, alreadyHome)) {
+                        homePresses++
+                        val action = homeIntentAction(
+                            currentDialogOpen,
+                            currentDrawerOpen,
+                            currentFolderOpen,
+                            alreadyHome,
+                            pickerOpen = currentPickerOpen,
+                            widgetFrameOpen = currentFrameOpen,
+                        )
+                        when (action) {
                             HomeAction.CLOSE_DIALOG -> {
                                 editingFolder = null
                                 showAccessibilityHelp = false
                                 homeMenu = null
                             }
+                            HomeAction.CLOSE_PICKER -> pickerOpen = false
+                            HomeAction.CLOSE_WIDGET_FRAME -> resizingWidget = null
                             HomeAction.CLOSE_DRAWER -> currentCloseDrawer()
                             HomeAction.CLOSE_FOLDER -> openFolder = null
                             HomeAction.HOME_GESTURE -> dispatcher.run(currentHomeAction)
@@ -350,6 +373,7 @@ class HomeActivity : ComponentActivity() {
                 BackHandler(enabled = !drawerOpen) { }
                 // Registered last, so it wins: Back closes an open folder first.
                 BackHandler(enabled = openFolder != null) { openFolder = null }
+                BackHandler(enabled = resizingWidget != null) { resizingWidget = null }
                 BackHandler(enabled = pickerOpen) { pickerOpen = false }
 
                 // Over the wallpaper the bars need light icons; over the drawer they follow the theme.
@@ -366,14 +390,34 @@ class HomeActivity : ComponentActivity() {
                     LocalDragController provides dragController,
                     LocalActionRunner provides dispatcher::run,
                     LocalWidgetViews provides widgetViews,
+                    LocalHomePresses provides homePresses,
                 ) {
                     Box(Modifier.fillMaxSize()) {
                         HomeScreen(
                             viewModel = homeViewModel,
                             pagerState = pagerState,
                             onHomeTouch = onHomeTouch,
-                            gesturesEnabled = drawerState == DrawerState.CLOSED && openFolder == null && !dialogOpen && !pickerOpen,
+                            gesturesEnabled = drawerState == DrawerState.CLOSED && openFolder == null && !dialogOpen && !pickerOpen &&
+                                resizingWidget == null,
                             onWidgetSetUp = ::setUpWidget,
+                            onWidgetLongPress = { resizingWidget = it.id },
+                            widgetFrame = resizingWidget?.let { id ->
+                                WidgetFrameState(
+                                    id = id,
+                                    rejections = resizeRejections,
+                                    onResize = { wid, area ->
+                                        homeViewModel.resizeWidget(wid, area) {
+                                            resizeRejections++
+                                            Toast.makeText(this@HomeActivity, R.string.drop_no_room, Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    onRemove = { wid ->
+                                        resizingWidget = null
+                                        homeViewModel.remove(wid)
+                                    },
+                                    onDismiss = { resizingWidget = null },
+                                )
+                            },
                             onOpenFolder = { item, anchor -> openFolder = OpenFolder(item.id, anchor) },
                             onEditFolder = { editingFolder = it.id },
                         )

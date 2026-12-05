@@ -62,4 +62,19 @@ class HomeStateTest {
         hold.onRejected()
         assertEquals(0, hold.pages)
     }
+
+    @Test fun homeClosesPickerFirst() = assertEquals(
+        HomeAction.CLOSE_PICKER,
+        homeIntentAction(dialogOpen = false, drawerOpen = false, folderOpen = true, alreadyHome = true, pickerOpen = true),
+    )
+
+    @Test fun homeClosesWidgetFrame() = assertEquals(
+        HomeAction.CLOSE_WIDGET_FRAME,
+        homeIntentAction(dialogOpen = false, drawerOpen = false, folderOpen = false, alreadyHome = true, widgetFrameOpen = true),
+    )
+
+    @Test fun dialogStillWins() = assertEquals(
+        HomeAction.CLOSE_DIALOG,
+        homeIntentAction(dialogOpen = true, drawerOpen = false, folderOpen = false, alreadyHome = true, pickerOpen = true),
+    )
 }

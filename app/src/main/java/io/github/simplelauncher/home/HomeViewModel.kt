@@ -22,6 +22,7 @@ import io.github.simplelauncher.layout.SwipeAction
 import io.github.simplelauncher.layout.appKey
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.createSavedStateHandle
+import io.github.simplelauncher.layout.Area
 import io.github.simplelauncher.layout.Span
 import io.github.simplelauncher.widget.AddStep
 import io.github.simplelauncher.widget.AddTarget
@@ -112,6 +113,10 @@ class HomeViewModel(
 
     fun updateFolder(folderId: Long, name: String, swipe: SwipeAction, coverMode: Boolean) {
         viewModelScope.launch { layout.updateFolder(folderId, name, swipe, coverMode) }
+    }
+
+    fun resizeWidget(id: Long, area: Area, onRejected: () -> Unit) {
+        viewModelScope.launch { if (!layout.resizeWidget(id, area)) onRejected() }
     }
 
     fun remove(id: Long) {

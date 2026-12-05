@@ -64,6 +64,7 @@ fun HomeScreen(
     onWidgetSetUp: (HomeItem) -> Unit = {},
     onWidgetLongPress: (HomeItem) -> Unit = {},
     widgetTouchEnabled: Boolean = true,
+    widgetFrame: io.github.simplelauncher.widget.WidgetFrameState? = null,
 ) {
     val drag = LocalDragController.current
     val items by viewModel.items.collectAsStateWithLifecycle()
@@ -129,6 +130,7 @@ fun HomeScreen(
                     onWidgetSetUp = onWidgetSetUp,
                     onWidgetLongPress = onWidgetLongPress,
                     widgetTouchEnabled = widgetTouchEnabled,
+                    resize = widgetFrame,
                 )
             }
             PageIndicator(pageCount = pagerState.pageCount, current = pagerState.currentPage)

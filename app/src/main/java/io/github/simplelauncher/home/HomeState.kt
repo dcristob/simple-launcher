@@ -5,17 +5,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 
-enum class HomeAction { CLOSE_DIALOG, CLOSE_DRAWER, CLOSE_FOLDER, HOME_GESTURE, NONE }
+enum class HomeAction { CLOSE_DIALOG, CLOSE_PICKER, CLOSE_DRAWER, CLOSE_FOLDER, CLOSE_WIDGET_FRAME, HOME_GESTURE, NONE }
 
 /**
- * What a Home press does. Nova-like: it closes an open dialog, else the drawer, else an open folder;
+ * What a Home press does. Nova-like: it closes an open dialog, else the widget picker, else the
+ * drawer, else an open folder, else a widget's resize frame;
  * if already on the home screen it runs the "Home pressed" gesture; when returning from another app
  * it leaves the page alone.
  */
-fun homeIntentAction(dialogOpen: Boolean, drawerOpen: Boolean, folderOpen: Boolean, alreadyHome: Boolean): HomeAction = when {
+fun homeIntentAction(
+    dialogOpen: Boolean,
+    drawerOpen: Boolean,
+    folderOpen: Boolean,
+    alreadyHome: Boolean,
+    pickerOpen: Boolean = false,
+    widgetFrameOpen: Boolean = false,
+): HomeAction = when {
     dialogOpen -> HomeAction.CLOSE_DIALOG
+    pickerOpen -> HomeAction.CLOSE_PICKER
     drawerOpen -> HomeAction.CLOSE_DRAWER
     folderOpen -> HomeAction.CLOSE_FOLDER
+    widgetFrameOpen -> HomeAction.CLOSE_WIDGET_FRAME
     alreadyHome -> HomeAction.HOME_GESTURE
     else -> HomeAction.NONE
 }

@@ -80,6 +80,8 @@ fun FolderIcon(
     val runAction = LocalActionRunner.current
     val haptics = LocalHapticFeedback.current
     var menuOpen by remember { mutableStateOf(false) }
+    val homePresses = io.github.simplelauncher.ui.LocalHomePresses.current
+    androidx.compose.runtime.LaunchedEffect(homePresses) { menuOpen = false }
     var bounds by remember { mutableStateOf(Rect.Zero) }
     val beingDragged = drag.subject?.itemId == item.id
     val hovered = rememberMergeHover(drag, item)

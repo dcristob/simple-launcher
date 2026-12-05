@@ -61,6 +61,8 @@ fun HomeIcon(
     val drag = LocalDragController.current
     val icon by rememberAppIcon(app, container.iconCache)
     var menuOpen by remember { mutableStateOf(false) }
+    val homePresses = io.github.simplelauncher.ui.LocalHomePresses.current
+    androidx.compose.runtime.LaunchedEffect(homePresses) { menuOpen = false }
     val haptics = LocalHapticFeedback.current
     val beingDragged = drag.subject?.itemId == item.id
     val hovered = rememberMergeHover(drag, item)

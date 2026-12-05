@@ -25,6 +25,11 @@ import io.github.simplelauncher.layout.LayoutConfig
 import io.github.simplelauncher.ui.appContainer
 import io.github.simplelauncher.widget.CellSize
 import io.github.simplelauncher.widget.WidgetCell
+import io.github.simplelauncher.widget.WidgetFrameState
+import io.github.simplelauncher.widget.WidgetResizeFrame
+import io.github.simplelauncher.widget.produceWidgetSpans
+import io.github.simplelauncher.layout.area
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +51,7 @@ fun HomeGrid(
     onWidgetSetUp: (HomeItem) -> Unit = {},
     onWidgetLongPress: (HomeItem) -> Unit = {},
     widgetTouchEnabled: Boolean = true,
+    resize: WidgetFrameState? = null,
 ) {
     val drag = LocalDragController.current
     val zoneKey = "page-$page"
@@ -102,6 +108,25 @@ fun HomeGrid(
                         touchEnabled = widgetTouchEnabled,
                     )
                 }
+            }
+        }
+        // The resize frame of the widget being resized, if it is on this page.
+        resize?.let { r ->
+            val widgetItem = items.firstOrNull { it.id == r.id && it.content is ItemContent.Widget }
+            if (widgetItem != null) {
+                val spans by produceWidgetSpans(widgetItem, cell, config)
+                WidgetResizeFrame(
+                    area = widgetItem.area,
+                    spans = spans,
+                    cellW = cellW,
+                    cellH = cellH,
+                    columns = config.columns,
+                    rows = config.rows,
+                    resetKey = r.rejections,
+                    onResize = { r.onResize(widgetItem.id, it) },
+                    onRemove = { r.onRemove(widgetItem.id) },
+                    onDismiss = r.onDismiss,
+                )
             }
         }
         // Where a dragged widget would land.

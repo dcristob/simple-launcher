@@ -224,6 +224,8 @@ private fun FolderEntryIcon(
     val haptics = LocalHapticFeedback.current
     val icon by rememberAppIcon(entry.app, container.iconCache)
     var menuOpen by remember { mutableStateOf(false) }
+    val homePresses = io.github.simplelauncher.ui.LocalHomePresses.current
+    androidx.compose.runtime.LaunchedEffect(homePresses) { menuOpen = false }
     val beingDragged = drag.subject?.itemId == entry.id
 
     Box(modifier.alpha(if (beingDragged) 0.3f else 1f), contentAlignment = Alignment.Center) {
