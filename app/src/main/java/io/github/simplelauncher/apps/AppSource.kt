@@ -12,4 +12,12 @@ interface AppSource {
      * change (for example a work profile being turned on or off).
      */
     fun changes(): Flow<String?>
+
+    /**
+     * Emits only when a package is really uninstalled for a user. Updates, suspension and a paused
+     * work profile never emit here, so home icons survive them.
+     */
+    fun removals(): Flow<PackageRemoval>
 }
+
+data class PackageRemoval(val packageName: String, val userSerial: Long)

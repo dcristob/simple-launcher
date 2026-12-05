@@ -65,4 +65,18 @@ class LauncherAppsSource(private val context: Context) : AppSource {
             context.unregisterReceiver(profileReceiver)
         }
     }
+
+    override fun removals(): Flow<PackageRemoval> = callbackFlow {
+        val callback = object : LauncherApps.Callback() {
+            override fun onPackageRemoved(packageName: String, user: UserHandle) {
+                trySend(PackageRemoval(packageName, userManager.getSerialNumberForUser(user)))
+            }
+            override fun onPackageAdded(packageName: String, user: UserHandle) = Unit
+            override fun onPackageChanged(packageName: String, user: UserHandle) = Unit
+            override fun onPackagesAvailable(packageNames: Array<String>, user: UserHandle, replacing: Boolean) = Unit
+            override fun onPackagesUnavailable(packageNames: Array<String>, user: UserHandle, replacing: Boolean) = Unit
+        }
+        launcherApps.registerCallback(callback)
+        awaitClose { launcherApps.unregisterCallback(callback) }
+    }
 }

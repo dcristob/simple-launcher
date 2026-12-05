@@ -18,6 +18,7 @@ class AppRepositoryResilienceTest {
             return apps
         }
         override fun changes(): Flow<String?> = changes
+        override fun removals(): Flow<PackageRemoval> = kotlinx.coroutines.flow.emptyFlow()
     }
 
     @Test

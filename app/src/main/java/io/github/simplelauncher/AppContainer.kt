@@ -6,6 +6,7 @@ import io.github.simplelauncher.apps.AppRepository
 import io.github.simplelauncher.apps.LauncherAppsSource
 import io.github.simplelauncher.icons.IconCache
 import io.github.simplelauncher.launch.AppActions
+import io.github.simplelauncher.layout.LayoutCleaner
 import io.github.simplelauncher.layout.LayoutRepository
 import io.github.simplelauncher.layout.db.LauncherDatabase
 import androidx.room.Room
@@ -27,6 +28,7 @@ class AppContainer(context: Context) {
     val layoutRepository = LayoutRepository(database)
 
     init {
+        LayoutCleaner(appSource, layoutRepository, appScope).start()
         appScope.launch {
             appSource.changes().collect { pkg -> if (pkg != null) iconCache.invalidate(pkg) else iconCache.clear() }
         }

@@ -5,11 +5,14 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 
 class FakeAppSource(val list: MutableList<AppInfo>) : AppSource {
     private val changeFlow = MutableSharedFlow<String?>()
+    private val removalFlow = MutableSharedFlow<PackageRemoval>()
 
     override fun loadApps(): List<AppInfo> = list.toList()
     override fun changes(): Flow<String?> = changeFlow
+    override fun removals(): Flow<PackageRemoval> = removalFlow
 
     suspend fun emitChange(pkg: String? = null) = changeFlow.emit(pkg)
+    suspend fun emitRemoval(pkg: String, userSerial: Long) = removalFlow.emit(PackageRemoval(pkg, userSerial))
 }
 
 fun app(label: String, pkg: String = label.lowercase(), cls: String = "$pkg.Main", user: Long = 0) =
