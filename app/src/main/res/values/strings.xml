@@ -22,4 +22,9 @@
     <string name="folder_cover_mode_summary">Tap opens the app, swipe up opens the folder</string>
     <string name="dialog_save">Save</string>
     <string name="dialog_cancel">Cancel</string>
+    <string name="accessibility_help_title">Turn on Simple Launcher in Accessibility</string>
+    <string name="accessibility_help_body">To lock the screen, open notifications or quick settings, or show recent apps from a gesture, Simple Launcher needs its accessibility service. It is used only for these actions: it doesn\'t read your screen or what you type. Fingerprint and face unlock keep working.</string>
+    <string name="accessibility_help_restricted">If the switch is greyed out, open App info → ⋮ → Allow restricted settings, then try again.</string>
+    <string name="accessibility_service_description">Lets Simple Launcher lock the screen, open notifications and quick settings, and show recent apps when you use a gesture. It doesn\'t read the screen or anything you type.</string>
+    <string name="accessibility_open_settings">Open settings</string>
 </resources>

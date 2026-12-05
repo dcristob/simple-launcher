@@ -15,6 +15,9 @@ import androidx.room.Room
 import io.github.simplelauncher.gestures.GestureBindings
 import io.github.simplelauncher.settings.SettingsRepository
 import io.github.simplelauncher.settings.settingsDataStore
+import io.github.simplelauncher.system.AndroidStatusBarPanels
+import io.github.simplelauncher.system.LauncherAccessibilityService
+import io.github.simplelauncher.system.SystemActions
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -45,6 +48,7 @@ class AppContainer(context: Context) {
     )
     val gestureBindings: StateFlow<GestureBindings> =
         settings.gestures.stateIn(appScope, SharingStarted.Eagerly, GestureBindings.DEFAULT)
+    val systemActions = SystemActions({ LauncherAccessibilityService.instance }, AndroidStatusBarPanels(context))
 
     init {
         LayoutCleaner(appSource, layoutRepository, appScope).start()
