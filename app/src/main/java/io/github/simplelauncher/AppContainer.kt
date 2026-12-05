@@ -10,7 +10,14 @@ import io.github.simplelauncher.layout.LayoutCleaner
 import io.github.simplelauncher.layout.LayoutRepository
 import io.github.simplelauncher.layout.db.ALL_MIGRATIONS
 import io.github.simplelauncher.layout.db.LauncherDatabase
+import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
+import io.github.simplelauncher.gestures.GestureBindings
+import io.github.simplelauncher.settings.SettingsRepository
+import io.github.simplelauncher.settings.settingsDataStore
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,6 +36,15 @@ class AppContainer(context: Context) {
             .addMigrations(*ALL_MIGRATIONS)
             .build()
     val layoutRepository = LayoutRepository(database)
+
+    /** The one settings DataStore of this process; both activities share it. */
+    val settings = SettingsRepository(
+        settingsDataStore(CoroutineScope(appScope.coroutineContext + Dispatchers.IO)) {
+            context.preferencesDataStoreFile("settings")
+        },
+    )
+    val gestureBindings: StateFlow<GestureBindings> =
+        settings.gestures.stateIn(appScope, SharingStarted.Eagerly, GestureBindings.DEFAULT)
 
     init {
         LayoutCleaner(appSource, layoutRepository, appScope).start()
