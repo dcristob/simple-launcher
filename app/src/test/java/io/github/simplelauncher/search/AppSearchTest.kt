@@ -70,4 +70,14 @@ class AppSearchTest {
     fun appKey_unflattenGarbageIsNull() {
         assertNull(AppKey.unflatten("nonsense"))
     }
+
+    @Test
+    fun matchesCustomOrSystemName() {
+        val mail = AppInfo(AppKey("g", "g.Main", 0), "Mail", systemLabel = "Gmail")
+        val apps = listOf(mail, app("Maps"))
+        assertEquals(listOf(mail), AppSearch.search(apps, "gm"))
+        assertEquals(listOf(mail), AppSearch.search(apps, "mai"))
+        // "ma" is a label prefix for both; "Mail" stays a prefix match although "Gmail" only contains it.
+        assertEquals(listOf("Mail", "Maps"), AppSearch.search(apps, "ma").map { it.label })
+    }
 }

@@ -87,4 +87,13 @@ class DrawerViewModelTest {
         assertEquals("", vm.query.value)
         assertEquals(4, vm.results.value.size)
     }
+
+    @Test
+    fun hiddenAppNotSearchable() = runTest(dispatcher) {
+        val vm = DrawerViewModel(MutableStateFlow(listOf(app("Maps"), app("Camera").copy(hidden = true))))
+        vm.onQueryChange("cam")
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), labels(vm.results.value))
+        assertNull(vm.topResult())
+    }
 }

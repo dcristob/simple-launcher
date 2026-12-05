@@ -19,16 +19,24 @@ object AppSearch {
     fun sortAlphabetically(apps: List<AppInfo>): List<AppInfo> = apps.sortedWith(alphabetical())
 
     /**
-     * Filters and ranks [apps] by [query]. Tiers: label prefix, word prefix, substring, subsequence.
+     * Filters and ranks [apps] by [query], matching a renamed app by either name. Tiers: label prefix, word prefix, substring, subsequence.
      * Ties are alphabetical. A blank query returns every app alphabetically.
      */
     fun search(apps: List<AppInfo>, query: String): List<AppInfo> {
         val q = normalize(query)
         if (q.isEmpty()) return sortAlphabetically(apps)
         return apps
-            .mapNotNull { app -> rank(normalize(app.label), q)?.let { it to app } }
+            .mapNotNull { app -> rankOf(app, q)?.let { it to app } }
             .sortedWith(compareBy<Pair<Int, AppInfo>> { it.first }.thenBy(alphabetical()) { it.second })
             .map { it.second }
+    }
+
+    /** The better tier of the shown name and, for a renamed app, its own name. */
+    private fun rankOf(app: AppInfo, q: String): Int? {
+        val own = rank(normalize(app.label), q)
+        if (app.systemLabel == app.label) return own
+        val system = rank(normalize(app.systemLabel), q)
+        return listOfNotNull(own, system).minOrNull()
     }
 
     private fun rank(label: String, q: String): Int? = when {

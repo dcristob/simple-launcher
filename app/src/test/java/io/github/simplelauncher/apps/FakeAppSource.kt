@@ -7,7 +7,8 @@ class FakeAppSource(val list: MutableList<AppInfo>) : AppSource {
     private val changeFlow = MutableSharedFlow<String?>()
     private val removalFlow = MutableSharedFlow<PackageRemoval>()
 
-    override fun loadApps(): List<AppInfo> = list.toList()
+    var loadCount = 0
+    override fun loadApps(): List<AppInfo> = list.toList().also { loadCount++ }
     override fun changes(): Flow<String?> = changeFlow
     override fun removals(): Flow<PackageRemoval> = removalFlow
 

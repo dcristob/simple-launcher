@@ -40,7 +40,6 @@ class AppContainer(context: Context) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val launcherApps: LauncherApps = context.getSystemService(LauncherApps::class.java)
     val appSource = LauncherAppsSource(context)
-    val appRepository = AppRepository(appSource, appScope, Dispatchers.IO)
     val iconCache = IconCache(context, launcherApps)
     val appActions = AppActions(context, launcherApps)
     val database: LauncherDatabase =
@@ -49,6 +48,7 @@ class AppContainer(context: Context) {
             .build()
     val layoutRepository = LayoutRepository(database)
     val customizations = CustomizationRepository(database)
+    val appRepository = AppRepository(appSource, appScope, Dispatchers.IO, customizations.all)
     val iconFiles = CustomIconFiles(File(context.filesDir, "icons"))
 
     /** The one settings DataStore of this process; both activities share it. */

@@ -14,9 +14,14 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
-class DrawerViewModel(private val apps: StateFlow<List<AppInfo>>) : ViewModel() {
+/** The drawer's search over [source], which should be the drawer's apps; hidden apps never show. */
+class DrawerViewModel(source: StateFlow<List<AppInfo>>) : ViewModel() {
+
+    private val apps: StateFlow<List<AppInfo>> =
+        source.map { list -> list.filterNot { it.hidden } }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
@@ -43,7 +48,7 @@ class DrawerViewModel(private val apps: StateFlow<List<AppInfo>>) : ViewModel() 
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as LauncherApplication
-                DrawerViewModel(app.container.appRepository.apps)
+                DrawerViewModel(app.container.appRepository.drawerApps)
             }
         }
     }
