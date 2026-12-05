@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">Simple Launcher</string>
+    <string name="home_swipe_hint">Swipe up for apps</string>
+    <string name="drawer_search_hint">Search apps</string>
+    <string name="drawer_clear_search">Clear search</string>
+    <string name="menu_app_info">App info</string>
+    <string name="menu_uninstall">Uninstall</string>
+    <string name="error_app_not_available">This app isn\'t available</string>
 </resources>
