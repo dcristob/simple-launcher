@@ -7,7 +7,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ImageBitmap
+import io.github.simplelauncher.layout.Area
 import io.github.simplelauncher.layout.Cell
+import io.github.simplelauncher.layout.ItemContent
 import io.github.simplelauncher.layout.Container
 import io.github.simplelauncher.layout.DropTarget
 import kotlin.math.abs
@@ -42,6 +45,19 @@ class DragController(private val now: () -> Long = System::currentTimeMillis) {
         (resolve() as? DropResult.OnCell)?.takeIf { it.center }?.target
     }
 
+    /** Where a widget (or other multi-cell item) would land, while it is over a home page. */
+    val hoverArea: Area? by derivedStateOf {
+        val s = subject?.takeIf { it.isArea } ?: return@derivedStateOf null
+        (resolve() as? DropResult.OnCell)?.target?.takeIf { it.container == Container.DESKTOP }
+            ?.let { Area(it.cell.x, it.cell.y, s.span.x, s.span.y) }
+    }
+
+    /** A picture of the dragged widget, and where the finger holds it (from its top-left), in px. */
+    var image: ImageBitmap? by mutableStateOf(null)
+        private set
+    var imageGrab: Offset by mutableStateOf(Offset.Zero)
+        private set
+
     private val zones = LinkedHashMap<String, DropZone>()
     private var edgeEnteredAt: Long? = null
 
@@ -53,9 +69,11 @@ class DragController(private val now: () -> Long = System::currentTimeMillis) {
         zones.remove(key)
     }
 
-    fun start(subject: DragSubject, at: Offset) {
+    fun start(subject: DragSubject, at: Offset, image: ImageBitmap? = null, imageGrab: Offset = Offset.Zero) {
         this.subject = subject
         pointer = at
+        this.image = image
+        this.imageGrab = imageGrab
         edgeEnteredAt = null
     }
 
@@ -66,18 +84,30 @@ class DragController(private val now: () -> Long = System::currentTimeMillis) {
     fun resolve(): DropResult {
         val s = subject ?: return DropResult.Nothing
         val p = pointer
-        if (s.source != DragSource.DRAWER && zones.values.any { it is RemoveZone && it.bounds.contains(p) }) {
+        val newItem = s.source == DragSource.DRAWER || s.source == DragSource.PICKER
+        if (!newItem && zones.values.any { it is RemoveZone && it.bounds.contains(p) }) {
             return DropResult.Remove
         }
-        zones.values.filterIsInstance<FolderZone>()
-            .firstOrNull { it.bounds.containsInclusive(p) }
-            ?.let { return DropResult.InFolder(it.folderId, rankIn(it, p)) }
+        if (s.content is ItemContent.App) {
+            zones.values.filterIsInstance<FolderZone>()
+                .firstOrNull { it.bounds.containsInclusive(p) }
+                ?.let { return DropResult.InFolder(it.folderId, rankIn(it, p)) }
+        }
         zones.values.filterIsInstance<GridZone>()
             .firstOrNull { it.page == currentPage && it.bounds.containsInclusive(p) }
-            ?.let { return onCell(Container.DESKTOP, it.page, it.bounds, p, it.columns, it.rows) }
-        zones.values.filterIsInstance<DockZone>()
-            .firstOrNull { it.bounds.containsInclusive(p) }
-            ?.let { return onCell(Container.DOCK, 0, it.bounds, p, it.slots, 1) }
+            ?.let { zone ->
+                if (!s.isArea) return onCell(Container.DESKTOP, zone.page, zone.bounds, p, zone.columns, zone.rows)
+                // The item's top-left: the finger's cell minus the grabbed cell, kept inside the grid.
+                val cell = cellIn(zone.bounds, p, zone.columns, zone.rows)
+                val x = (cell.x - s.grab.x).coerceIn(0, maxOf(0, zone.columns - s.span.x))
+                val y = (cell.y - s.grab.y).coerceIn(0, maxOf(0, zone.rows - s.span.y))
+                return DropResult.OnCell(DropTarget(Container.DESKTOP, zone.page, Cell(x, y)), center = false)
+            }
+        if (!s.isArea) {
+            zones.values.filterIsInstance<DockZone>()
+                .firstOrNull { it.bounds.containsInclusive(p) }
+                ?.let { return onCell(Container.DOCK, 0, it.bounds, p, it.slots, 1) }
+        }
         return DropResult.Nothing
     }
 
@@ -85,6 +115,7 @@ class DragController(private val now: () -> Long = System::currentTimeMillis) {
         val s = subject ?: return null
         val result = resolve()
         subject = null
+        image = null
         edgeEnteredAt = null
         return s to result
     }
@@ -99,6 +130,7 @@ class DragController(private val now: () -> Long = System::currentTimeMillis) {
 
     fun cancel() {
         subject = null
+        image = null
         edgeEnteredAt = null
     }
 

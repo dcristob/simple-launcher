@@ -158,4 +158,18 @@ class HomeViewModelTest {
         assertEquals(listOf(true, true), all.map { it.content is ItemContent.App })
         assertEquals(Cell(2, 2), all.single { it.appKey == key("com.x") }.let { Cell(it.x, it.y) })
     }
+
+    @Test
+    fun pickerDropGoesToAddFlow() = runTest {
+        val vm = HomeViewModel(repo, apps)
+        val dropped = mutableListOf<DropTarget>()
+        vm.onPickerDrop = { dropped += it }
+        val subject = DragSubject(
+            ItemContent.Widget(io.github.simplelauncher.widget.WidgetProvider("w", "w.W", 0), null), null, DragSource.PICKER,
+            io.github.simplelauncher.layout.Span(2, 2),
+        )
+        vm.applyDrop(subject, DropResult.OnCell(desk(1, 1))) {}
+        assertEquals(listOf(desk(1, 1)), dropped)
+        assertEquals(0, repo.items.first().size)
+    }
 }

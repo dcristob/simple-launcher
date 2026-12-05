@@ -1,14 +1,31 @@
 package io.github.simplelauncher.drag
 
 import androidx.compose.ui.geometry.Rect
+import io.github.simplelauncher.layout.Cell
 import io.github.simplelauncher.layout.ItemContent
+import io.github.simplelauncher.layout.Span
 import io.github.simplelauncher.layout.DropTarget
 
-/** FOLDER: an app dragged out of an open folder; its itemId is that folder entry's row id. */
-enum class DragSource { HOME, DOCK, DRAWER, FOLDER }
+/**
+ * FOLDER: an app dragged out of an open folder; its itemId is that folder entry's row id.
+ * PICKER: a new widget dragged out of the widget picker.
+ */
+enum class DragSource { HOME, DOCK, DRAWER, FOLDER, PICKER }
 
-/** What is being dragged. [itemId] is null for an app dragged out of the drawer. */
-data class DragSubject(val content: ItemContent, val itemId: Long?, val source: DragSource)
+/**
+ * What is being dragged. [itemId] is null for an app dragged out of the drawer or a widget out of
+ * the picker. [span] is its size in cells, and [grab] the cell within it that the finger holds.
+ */
+data class DragSubject(
+    val content: ItemContent,
+    val itemId: Long?,
+    val source: DragSource,
+    val span: Span = Span(1, 1),
+    val grab: Cell = Cell(0, 0),
+) {
+    /** Widgets (any size) and anything bigger than a cell: placed by area, never merged, never docked. */
+    val isArea: Boolean get() = content is ItemContent.Widget || span != Span(1, 1)
+}
 
 /** A screen area that accepts drops, in window coordinates. */
 sealed interface DropZone {

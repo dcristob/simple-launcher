@@ -189,4 +189,66 @@ class DragControllerTest {
         controller.cancel()
         assertNull(controller.hoverTarget)
     }
+
+    // --- Multi-cell items ---
+
+    private val widget = ItemContent.Widget(io.github.simplelauncher.widget.WidgetProvider("w", "w.W", 0), 7)
+
+    private fun startWide(span: io.github.simplelauncher.layout.Span, grab: Cell, x: Float, y: Float, source: DragSource = DragSource.HOME) {
+        controller.start(DragSubject(widget, if (source == DragSource.PICKER) null else 9L, source, span, grab), Offset(x, y))
+    }
+
+    private fun grid() = controller.register("page-0", GridZone(Rect(0f, 0f, 500f, 600f), page = 0, columns = 5, rows = 6))
+
+    @Test
+    fun wideItemTopLeftFollowsGrab() {
+        grid()
+        startWide(io.github.simplelauncher.layout.Span(2, 2), Cell(1, 0), 350f, 250f) // finger cell (3,2)
+        assertEquals(DropResult.OnCell(DropTarget(Container.DESKTOP, 0, Cell(2, 2)), center = false), controller.resolve())
+    }
+
+    @Test
+    fun wideItemClampedInsideGrid() {
+        grid()
+        startWide(io.github.simplelauncher.layout.Span(3, 1), Cell(0, 0), 480f, 50f)
+        assertEquals(Cell(2, 0), (controller.resolve() as DropResult.OnCell).target.cell)
+    }
+
+    @Test
+    fun wideItemOverDockIsNothing() {
+        controller.register("dock", DockZone(Rect(0f, 700f, 500f, 800f), slots = 5))
+        startWide(io.github.simplelauncher.layout.Span(2, 1), Cell(0, 0), 250f, 750f)
+        assertEquals(DropResult.Nothing, controller.resolve())
+    }
+
+    @Test
+    fun widgetEvenOneByOneOverDockIsNothing() {
+        controller.register("dock", DockZone(Rect(0f, 700f, 500f, 800f), slots = 5))
+        startWide(io.github.simplelauncher.layout.Span(1, 1), Cell(0, 0), 250f, 750f)
+        assertEquals(DropResult.Nothing, controller.resolve())
+    }
+
+    @Test
+    fun pickerDragNeverRemoves() {
+        controller.register("remove", RemoveZone(Rect(0f, 0f, 500f, 100f)))
+        startWide(io.github.simplelauncher.layout.Span(2, 1), Cell(0, 0), 250f, 50f, DragSource.PICKER)
+        assertEquals(DropResult.Nothing, controller.resolve())
+    }
+
+    @Test
+    fun hoverAreaForWideItem() {
+        grid()
+        startWide(io.github.simplelauncher.layout.Span(2, 2), Cell(1, 0), 350f, 250f)
+        assertEquals(io.github.simplelauncher.layout.Area(2, 2, 2, 2), controller.hoverArea)
+        controller.cancel()
+        startAt(DragSource.HOME, 250f, 350f)
+        assertNull(controller.hoverArea)
+    }
+
+    @Test
+    fun noMergeHoverForWideItem() {
+        grid()
+        startWide(io.github.simplelauncher.layout.Span(1, 1), Cell(0, 0), 250f, 350f) // a cell centre
+        assertNull(controller.hoverTarget)
+    }
 }

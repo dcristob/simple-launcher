@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.simplelauncher.LauncherApplication
 import io.github.simplelauncher.apps.AppInfo
 import io.github.simplelauncher.apps.AppKey
+import io.github.simplelauncher.drag.DragSource
 import io.github.simplelauncher.drag.DragSubject
 import io.github.simplelauncher.drag.DropResult
 import io.github.simplelauncher.layout.HomeItem
@@ -48,6 +49,9 @@ class HomeViewModel(private val layout: LayoutRepository, apps: StateFlow<List<A
 
     val pageCount: StateFlow<Int> = layout.pageCount.stateIn(viewModelScope, SharingStarted.Eagerly, 1)
 
+    /** A widget dropped from the picker: the activity starts adding it at that cell. */
+    var onPickerDrop: ((DropTarget) -> Unit)? = null
+
     fun onDrop(subject: DragSubject, result: DropResult, onRejected: () -> Unit) {
         viewModelScope.launch { applyDrop(subject, result, onRejected) }
     }
@@ -65,6 +69,11 @@ class HomeViewModel(private val layout: LayoutRepository, apps: StateFlow<List<A
     }
 
     suspend fun applyDrop(subject: DragSubject, result: DropResult, onRejected: () -> Unit) {
+        if (subject.source == DragSource.PICKER) {
+            // Nothing is stored yet: the widget still has to be bound (and maybe configured).
+            if (result is DropResult.OnCell) onPickerDrop?.invoke(result.target)
+            return
+        }
         when (result) {
             DropResult.Nothing -> Unit
             DropResult.Remove -> subject.itemId?.let { layout.remove(it) }
