@@ -7,13 +7,17 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.simplelauncher.LauncherApplication
+import io.github.simplelauncher.icons.IconPackInfo
 import io.github.simplelauncher.system.LauncherAccessibilityService
 import io.github.simplelauncher.ui.LauncherTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Launcher settings, in their own task (like Nova Settings). Changes apply to home immediately. */
 class SettingsActivity : ComponentActivity() {
@@ -22,29 +26,74 @@ class SettingsActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val container = (application as LauncherApplication).container
+        // Writes use the app scope, so a change isn't lost if the activity closes right away.
+        fun save(block: suspend () -> Unit) {
+            container.appScope.launch { block() }
+        }
         setContent {
             LauncherTheme {
                 var screen by rememberSaveable { mutableStateOf(Screen.MAIN) }
-                BackHandler(enabled = screen != Screen.MAIN) { screen = Screen.MAIN }
+                BackHandler(enabled = screen != Screen.MAIN) { screen = screen.parent }
+                val back = { screen = screen.parent }
+                val appearance by container.appearance.collectAsStateWithLifecycle()
+                val apps by container.appRepository.apps.collectAsStateWithLifecycle()
                 when (screen) {
-                    Screen.MAIN -> SettingsScreen(onGestures = { screen = Screen.GESTURES }, onBack = ::finish)
+                    Screen.MAIN -> SettingsScreen(
+                        onOpen = { section ->
+                            screen = when (section) {
+                                SettingsSection.DRAWER -> Screen.DRAWER
+                                SettingsSection.ICONS -> Screen.ICONS
+                                SettingsSection.LABELS -> Screen.LABELS
+                                SettingsSection.GESTURES -> Screen.GESTURES
+                            }
+                        },
+                        onBack = ::finish,
+                    )
                     Screen.GESTURES -> {
                         val bindings by container.gestureBindings.collectAsStateWithLifecycle()
-                        val apps by container.appRepository.apps.collectAsStateWithLifecycle()
                         val serviceOn by LauncherAccessibilityService.connected.collectAsStateWithLifecycle()
                         GestureSettingsScreen(
                             bindings = bindings,
                             apps = apps,
                             serviceOn = serviceOn,
-                            // The app scope, so a change isn't lost if the activity closes right away.
-                            onSet = { g, a -> container.appScope.launch { container.settings.setGesture(g, a) } },
-                            onBack = { screen = Screen.MAIN },
+                            onSet = { g, a -> save { container.settings.setGesture(g, a) } },
+                            onBack = back,
                         )
                     }
+                    Screen.ICONS -> {
+                        val packs by produceState<List<IconPackInfo>?>(null) {
+                            value = withContext(Dispatchers.IO) { runCatching { container.iconPacks.installed() }.getOrDefault(emptyList()) }
+                        }
+                        IconSettingsScreen(
+                            icons = appearance.icons,
+                            packs = packs,
+                            onChange = { icons -> save { container.settings.setIcons(icons) } },
+                            onBack = back,
+                        )
+                    }
+                    Screen.LABELS -> LabelSettingsScreen(
+                        appearance = appearance,
+                        onChange = { area, style -> save { container.settings.setLabelStyle(area, style) } },
+                        onBack = back,
+                    )
+                    Screen.DRAWER -> DrawerSettingsScreen(
+                        hiddenCount = apps.count { it.hidden },
+                        onHiddenApps = { screen = Screen.HIDDEN_APPS },
+                        onBack = back,
+                    )
+                    Screen.HIDDEN_APPS -> HiddenAppsScreen(
+                        apps = apps,
+                        onSetHidden = { key, hidden -> save { container.customizations.setHidden(key, hidden) } },
+                        onBack = back,
+                    )
                 }
             }
         }
     }
 
-    private enum class Screen { MAIN, GESTURES }
+    private enum class Screen {
+        MAIN, GESTURES, ICONS, LABELS, DRAWER, HIDDEN_APPS;
+
+        val parent: Screen get() = if (this == HIDDEN_APPS) DRAWER else MAIN
+    }
 }

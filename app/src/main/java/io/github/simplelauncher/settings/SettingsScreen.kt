@@ -18,20 +18,31 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.simplelauncher.R
 
-/** The settings home: one row per area. M4 has only Gestures; later milestones add the others. */
+/** The areas of settings, in the order the settings home lists them. */
+enum class SettingsSection { DRAWER, ICONS, LABELS, GESTURES }
+
+/**
+ * The settings home: one row per area, in the spec's order (Home, Dock, Drawer, Folders, Icons,
+ * Labels, Gestures, General, Backup); areas not built yet are simply absent.
+ */
 @Composable
-fun SettingsScreen(onGestures: () -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(onOpen: (SettingsSection) -> Unit, onBack: () -> Unit) {
     SettingsScaffold(stringResource(R.string.settings_title), onBack) {
-        item {
-            SettingRow(
-                title = stringResource(R.string.settings_gestures),
-                summary = stringResource(R.string.settings_gestures_summary),
-                onClick = onGestures,
-            )
+        SettingsSection.entries.forEach { section ->
+            item(key = section.name) {
+                val (title, summary) = when (section) {
+                    SettingsSection.DRAWER -> R.string.settings_drawer to R.string.settings_drawer_summary
+                    SettingsSection.ICONS -> R.string.settings_icons to R.string.settings_icons_summary
+                    SettingsSection.LABELS -> R.string.settings_labels to R.string.settings_labels_summary
+                    SettingsSection.GESTURES -> R.string.settings_gestures to R.string.settings_gestures_summary
+                }
+                SettingRow(stringResource(title), stringResource(summary), onClick = { onOpen(section) })
+            }
         }
     }
 }
@@ -57,14 +68,18 @@ fun SettingsScaffold(title: String, onBack: () -> Unit, content: LazyListScope.(
 }
 
 @Composable
-fun SettingRow(title: String, summary: String, onClick: () -> Unit) {
+fun SettingRow(title: String, summary: String?, onClick: () -> Unit, enabled: Boolean = true) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 16.dp),
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 24.dp, vertical = 16.dp)
+            .alpha(if (enabled) 1f else DISABLED_ALPHA),
     ) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
-        Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
+
+/** How faded a disabled setting is. */
+const val DISABLED_ALPHA = 0.38f
