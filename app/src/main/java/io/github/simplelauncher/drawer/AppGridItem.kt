@@ -30,6 +30,10 @@ import io.github.simplelauncher.icons.IconCache
 import io.github.simplelauncher.icons.rememberAppIcon
 import io.github.simplelauncher.ui.AppMenu
 import io.github.simplelauncher.ui.longPressDrag
+import io.github.simplelauncher.settings.LabelArea
+import io.github.simplelauncher.ui.AppLabel
+import io.github.simplelauncher.ui.LocalAppearance
+import io.github.simplelauncher.ui.iconSize
 import io.github.simplelauncher.R
 import io.github.simplelauncher.drag.DragSource
 import io.github.simplelauncher.drag.DragSubject
@@ -41,6 +45,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.stringResource
 import io.github.simplelauncher.launch.AppActions
+
+/** Drawer icons' size at 100%. */
+private val DRAWER_ICON_SIZE = 48.dp
 
 @Composable
 fun AppGridItem(
@@ -54,6 +61,7 @@ fun AppGridItem(
 ) {
     val drag = LocalDragController.current
     val icon by rememberAppIcon(app.key, iconCache)
+    val iconSize = iconSize(DRAWER_ICON_SIZE)
     var bounds by remember { mutableStateOf<Rect?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
@@ -85,24 +93,18 @@ fun AppGridItem(
         ) {
             Box(
                 Modifier
-                    .size(48.dp)
+                    .size(iconSize)
                     .onGloballyPositioned { coords ->
                         val r = coords.boundsInWindow()
                         bounds = Rect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
                     },
             ) {
-                icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(48.dp)) }
+                icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(iconSize)) }
             }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = app.label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
+            if (LocalAppearance.current.label(LabelArea.DRAWER).show) {
+                Spacer(Modifier.height(4.dp))
+                AppLabel(app.label, LabelArea.DRAWER, Modifier.padding(horizontal = 4.dp))
+            }
         }
         AppMenu(
             app = app.key,

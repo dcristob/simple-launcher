@@ -1,5 +1,6 @@
 package io.github.simplelauncher.drag
 
+import io.github.simplelauncher.ui.iconSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -38,18 +39,19 @@ fun DragOverlay() {
         WidgetDragPicture(drag, subject)
         return
     }
-    val half = with(LocalDensity.current) { DRAG_ICON_SIZE.toPx() / 2 }
+    val dragIconSize = iconSize(DRAG_ICON_SIZE)
+    val half = with(LocalDensity.current) { dragIconSize.toPx() / 2 }
     Box(
         Modifier
             .offset { IntOffset((drag.pointer.x - half).roundToInt(), (drag.pointer.y - half).roundToInt()) }
-            .size(DRAG_ICON_SIZE),
+            .size(dragIconSize),
     ) {
         when (content) {
             is ItemContent.App -> {
                 val icon by rememberAppIcon(content.key, appContainer().iconCache)
-                icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(DRAG_ICON_SIZE)) }
+                icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(dragIconSize)) }
             }
-            is ItemContent.Folder -> FolderPicture(content, DRAG_ICON_SIZE)
+            is ItemContent.Folder -> FolderPicture(content, dragIconSize)
             is ItemContent.Widget -> Unit
         }
     }

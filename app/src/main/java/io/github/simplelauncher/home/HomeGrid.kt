@@ -22,6 +22,7 @@ import io.github.simplelauncher.layout.HomeItem
 import io.github.simplelauncher.layout.ItemContent
 import io.github.simplelauncher.folder.FolderIcon
 import io.github.simplelauncher.layout.LayoutConfig
+import io.github.simplelauncher.settings.LabelArea
 import io.github.simplelauncher.ui.appContainer
 import io.github.simplelauncher.widget.CellSize
 import io.github.simplelauncher.widget.WidgetCell
@@ -84,7 +85,7 @@ fun HomeGrid(
                         app = content.key,
                         info = labels[content.key],
                         source = DragSource.HOME,
-                        showLabel = true,
+                        labelArea = LabelArea.HOME,
                         onRemove = { onRemove(item.id) },
                         modifier = itemModifier,
                     )
@@ -92,7 +93,7 @@ fun HomeGrid(
                         item = item,
                         folder = content,
                         source = DragSource.HOME,
-                        showLabel = true,
+                        labelArea = LabelArea.HOME,
                         onOpen = { anchor -> onOpenFolder(item, anchor) },
                         onEdit = { onEditFolder(item) },
                         onRemove = { onRemove(item.id) },

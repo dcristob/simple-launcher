@@ -37,6 +37,7 @@ import androidx.core.util.Consumer
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.simplelauncher.R
+import io.github.simplelauncher.ui.LocalAppearance
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
@@ -247,6 +248,7 @@ class HomeActivity : ComponentActivity() {
                 var showAccessibilityHelp by rememberSaveable { mutableStateOf(false) }
                 var drawerFocusSearch by remember { mutableStateOf(false) }
                 val bindings by container.gestureBindings.collectAsStateWithLifecycle()
+                val appearance by container.appearance.collectAsStateWithLifecycle()
                 val haptics = LocalHapticFeedback.current
                 // Keeps the panel's content while its exit animation runs.
                 var lastFolder by remember { mutableStateOf<OpenFolder?>(null) }
@@ -391,6 +393,7 @@ class HomeActivity : ComponentActivity() {
                     LocalActionRunner provides dispatcher::run,
                     LocalWidgetViews provides widgetViews,
                     LocalHomePresses provides homePresses,
+                    LocalAppearance provides appearance,
                 ) {
                     Box(Modifier.fillMaxSize()) {
                         HomeScreen(

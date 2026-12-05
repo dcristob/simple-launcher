@@ -42,7 +42,11 @@ import io.github.simplelauncher.drag.DragController
 import io.github.simplelauncher.drag.DragSource
 import io.github.simplelauncher.drag.DragSubject
 import io.github.simplelauncher.drag.LocalDragController
-import io.github.simplelauncher.home.IconLabel
+import io.github.simplelauncher.home.ICON_SIZE
+import io.github.simplelauncher.settings.LabelArea
+import io.github.simplelauncher.ui.AppLabel
+import io.github.simplelauncher.ui.LocalAppearance
+import io.github.simplelauncher.ui.iconSize
 import io.github.simplelauncher.icons.rememberAppIcon
 import io.github.simplelauncher.layout.Cell
 import io.github.simplelauncher.layout.Container
@@ -68,13 +72,13 @@ fun FolderIcon(
     item: HomeItem,
     folder: ItemContent.Folder,
     source: DragSource,
-    showLabel: Boolean,
+    labelArea: LabelArea,
     onOpen: (anchor: Rect) -> Unit,
     onEdit: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
-    iconSize: Dp = 52.dp,
 ) {
+    val iconSize = iconSize(ICON_SIZE)
     val container = appContainer()
     val drag = LocalDragController.current
     val runAction = LocalActionRunner.current
@@ -122,9 +126,9 @@ fun FolderIcon(
                 if (hovered) HoverRing()
                 FolderPicture(folder, iconSize)
             }
-            if (showLabel) {
+            if (LocalAppearance.current.label(labelArea).show) {
                 Spacer(Modifier.height(4.dp))
-                IconLabel(folderTitle(folder))
+                AppLabel(folderTitle(folder), labelArea, Modifier.padding(horizontal = 2.dp))
             }
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {

@@ -44,6 +44,10 @@ import io.github.simplelauncher.layout.HomeItem
 import io.github.simplelauncher.ui.AppMenu
 import io.github.simplelauncher.ui.appContainer
 import io.github.simplelauncher.ui.longPressDrag
+import io.github.simplelauncher.settings.LabelArea
+import io.github.simplelauncher.ui.AppLabel
+import io.github.simplelauncher.ui.LocalAppearance
+import io.github.simplelauncher.ui.iconSize
 
 /** An app on the home grid or dock: tap launches, long press opens the menu, long press + move drags. */
 @Composable
@@ -52,14 +56,14 @@ fun HomeIcon(
     app: AppKey,
     info: AppInfo?,
     source: DragSource,
-    showLabel: Boolean,
+    labelArea: LabelArea,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
-    iconSize: Dp = 52.dp,
 ) {
     val container = appContainer()
     val drag = LocalDragController.current
     val icon by rememberAppIcon(app, container.iconCache)
+    val iconSize = iconSize(ICON_SIZE)
     var menuOpen by remember { mutableStateOf(false) }
     val homePresses = io.github.simplelauncher.ui.LocalHomePresses.current
     androidx.compose.runtime.LaunchedEffect(homePresses) { menuOpen = false }
@@ -89,9 +93,9 @@ fun HomeIcon(
                 if (hovered) HoverRing()
                 icon?.let { Image(it, contentDescription = info?.label, modifier = Modifier.size(iconSize)) }
             }
-            if (showLabel) {
+            if (LocalAppearance.current.label(labelArea).show) {
                 Spacer(Modifier.height(4.dp))
-                IconLabel(info?.label.orEmpty())
+                AppLabel(info?.label.orEmpty(), labelArea, Modifier.padding(horizontal = 2.dp))
             }
         }
         AppMenu(
@@ -112,18 +116,5 @@ fun HomeIcon(
     }
 }
 
-/** An icon's label over the wallpaper: one white line with a shadow. */
-@Composable
-fun IconLabel(text: String) {
-    Text(
-        text = text,
-        color = Color.White,
-        style = MaterialTheme.typography.bodySmall.copy(
-            shadow = Shadow(Color.Black.copy(alpha = 0.7f), blurRadius = 6f),
-        ),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.padding(horizontal = 2.dp),
-    )
-}
+/** Home and dock icons' size at 100%. */
+val ICON_SIZE = 52.dp

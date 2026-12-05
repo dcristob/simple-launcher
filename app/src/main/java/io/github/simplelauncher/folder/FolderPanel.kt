@@ -76,10 +76,17 @@ import io.github.simplelauncher.layout.ItemContent
 import io.github.simplelauncher.ui.AppMenu
 import io.github.simplelauncher.ui.appContainer
 import io.github.simplelauncher.ui.longPressDrag
+import io.github.simplelauncher.settings.LabelArea
+import io.github.simplelauncher.ui.AppLabel
+import io.github.simplelauncher.ui.LocalAppearance
+import io.github.simplelauncher.ui.iconSize
+import io.github.simplelauncher.ui.labelHeight
 import kotlin.math.roundToInt
 
 private const val COLUMNS = 4
+/** A cell's height with 52 dp icons and one 12 sp label; it grows with the icon and label settings. */
 private val CELL_HEIGHT = 96.dp
+private val DEFAULT_LABEL_HEIGHT = 16.dp
 private val ENTRY_ICON = 52.dp
 private val SCRIM = Color.Black.copy(alpha = 0.3f)
 private val EDGE_MARGIN = 16.dp
@@ -180,11 +187,12 @@ fun FolderPanel(
                 modifier = Modifier.fillMaxWidth().clickable(onClick = onEdit).padding(vertical = 8.dp),
             )
             val rows = (folder.entries.size + COLUMNS - 1) / COLUMNS
+            val cellHeight = CELL_HEIGHT + iconSize(ENTRY_ICON) - ENTRY_ICON + labelHeight(LabelArea.FOLDER) - DEFAULT_LABEL_HEIGHT
             BoxWithConstraints(
                 Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .height(CELL_HEIGHT * rows)
+                    .height(cellHeight * rows)
                     .onGloballyPositioned {
                         // Unclipped: the full grid, even the rows scrolled out of view.
                         gridBounds = Rect(it.positionInWindow(), Size(it.size.width.toFloat(), it.size.height.toFloat()))
@@ -201,8 +209,8 @@ fun FolderPanel(
                             onLaunch = { onLaunch(entry.app) },
                             onRemove = { onRemoveEntry(entry.id) },
                             modifier = Modifier
-                                .offset(x = cellW * (index % COLUMNS), y = CELL_HEIGHT * (index / COLUMNS))
-                                .size(cellW, CELL_HEIGHT),
+                                .offset(x = cellW * (index % COLUMNS), y = cellHeight * (index / COLUMNS))
+                                .size(cellW, cellHeight),
                         )
                     }
                 }
@@ -223,6 +231,7 @@ private fun FolderEntryIcon(
     val drag = LocalDragController.current
     val haptics = LocalHapticFeedback.current
     val icon by rememberAppIcon(entry.app, container.iconCache)
+    val iconSize = iconSize(ENTRY_ICON)
     var menuOpen by remember { mutableStateOf(false) }
     val homePresses = io.github.simplelauncher.ui.LocalHomePresses.current
     androidx.compose.runtime.LaunchedEffect(homePresses) { menuOpen = false }
@@ -246,19 +255,13 @@ private fun FolderEntryIcon(
                 onDragCancel = drag::cancel,
             ),
         ) {
-            Box(Modifier.size(ENTRY_ICON)) {
-                icon?.let { Image(it, contentDescription = label, modifier = Modifier.size(ENTRY_ICON)) }
+            Box(Modifier.size(iconSize)) {
+                icon?.let { Image(it, contentDescription = label, modifier = Modifier.size(iconSize)) }
             }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = label,
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 2.dp),
-            )
+            if (LocalAppearance.current.label(LabelArea.FOLDER).show) {
+                Spacer(Modifier.height(4.dp))
+                AppLabel(label, LabelArea.FOLDER, Modifier.padding(horizontal = 2.dp))
+            }
         }
         AppMenu(
             app = entry.app,
