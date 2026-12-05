@@ -18,7 +18,7 @@ import io.github.simplelauncher.icons.shapePath
 
 /** The Icons section: pack ("System icons" or an installed pack), adaptive-icon shape, and size. */
 @Composable
-fun IconSettingsScreen(icons: IconSettings, packs: List<IconPackInfo>?, onChange: (IconSettings) -> Unit, onBack: () -> Unit) {
+fun IconSettingsScreen(icons: IconSettings, packs: List<IconPackInfo>?, onChange: (change: (IconSettings) -> IconSettings) -> Unit, onBack: () -> Unit) {
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     val systemIcons = stringResource(R.string.settings_icon_pack_system)
     val packName = icons.pack?.let { p -> packs?.firstOrNull { it.packageName == p }?.label ?: p } ?: systemIcons
@@ -39,7 +39,7 @@ fun IconSettingsScreen(icons: IconSettings, packs: List<IconPackInfo>?, onChange
                 range = IconSettings.MIN_SIZE..IconSettings.MAX_SIZE,
                 step = 5,
                 format = R.string.settings_percent,
-                onChange = { onChange(icons.copy(sizePercent = it)) },
+                onChange = { v -> onChange { it.copy(sizePercent = v) } },
             )
         }
     }
@@ -51,7 +51,7 @@ fun IconSettingsScreen(icons: IconSettings, packs: List<IconPackInfo>?, onChange
             selected = icons.pack,
             onPick = {
                 dialog = null
-                if (it != icons.pack) onChange(icons.copy(pack = it))
+                if (it != icons.pack) onChange { old -> old.copy(pack = it) }
             },
             onDismiss = { dialog = null },
         )
@@ -61,7 +61,7 @@ fun IconSettingsScreen(icons: IconSettings, packs: List<IconPackInfo>?, onChange
             selected = icons.shape,
             onPick = {
                 dialog = null
-                if (it != icons.shape) onChange(icons.copy(shape = it))
+                if (it != icons.shape) onChange { old -> old.copy(shape = it) }
             },
             onDismiss = { dialog = null },
             icon = { ShapePreview(it) },

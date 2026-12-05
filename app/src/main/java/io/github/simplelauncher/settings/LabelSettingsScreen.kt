@@ -20,7 +20,7 @@ import io.github.simplelauncher.R
 
 /** The Labels section: one row per area, each opening that area's page (show, size, colour, shadow, lines). */
 @Composable
-fun LabelSettingsScreen(appearance: Appearance, onChange: (LabelArea, LabelStyle) -> Unit, onBack: () -> Unit) {
+fun LabelSettingsScreen(appearance: Appearance, onChange: (LabelArea, change: (LabelStyle) -> LabelStyle) -> Unit, onBack: () -> Unit) {
     var area by rememberSaveable { mutableStateOf<LabelArea?>(null) }
     val open = area
     if (open != null) {
@@ -43,11 +43,11 @@ fun LabelSettingsScreen(appearance: Appearance, onChange: (LabelArea, LabelStyle
 }
 
 @Composable
-private fun LabelAreaScreen(area: LabelArea, style: LabelStyle, onChange: (LabelStyle) -> Unit, onBack: () -> Unit) {
+private fun LabelAreaScreen(area: LabelArea, style: LabelStyle, onChange: (change: (LabelStyle) -> LabelStyle) -> Unit, onBack: () -> Unit) {
     var picking by rememberSaveable { mutableStateOf(false) }
     val on = style.show
     SettingsScaffold(stringResource(areaName(area)), onBack) {
-        item { SwitchRow(stringResource(R.string.settings_label_show), style.show, { onChange(style.copy(show = it)) }) }
+        item { SwitchRow(stringResource(R.string.settings_label_show), style.show, { onChange { old -> old.copy(show = it) } }) }
         item {
             SliderRow(
                 title = stringResource(R.string.settings_label_size),
@@ -55,7 +55,7 @@ private fun LabelAreaScreen(area: LabelArea, style: LabelStyle, onChange: (Label
                 range = LabelStyle.MIN_SIZE..LabelStyle.MAX_SIZE,
                 step = 1,
                 format = R.string.settings_sp,
-                onChange = { onChange(style.copy(sizeSp = it)) },
+                onChange = { onChange { old -> old.copy(sizeSp = it) } },
                 enabled = on,
             )
         }
@@ -67,12 +67,12 @@ private fun LabelAreaScreen(area: LabelArea, style: LabelStyle, onChange: (Label
                 enabled = on,
             )
         }
-        item { SwitchRow(stringResource(R.string.settings_label_shadow), style.shadow, { onChange(style.copy(shadow = it)) }, enabled = on) }
+        item { SwitchRow(stringResource(R.string.settings_label_shadow), style.shadow, { onChange { old -> old.copy(shadow = it) } }, enabled = on) }
         item {
             SwitchRow(
                 stringResource(R.string.settings_label_lines),
                 style.maxLines == 2,
-                { onChange(style.copy(maxLines = if (it) 2 else 1)) },
+                { onChange { old -> old.copy(maxLines = if (it) 2 else 1) } },
                 summary = stringResource(R.string.settings_label_lines_summary),
                 enabled = on,
             )
@@ -85,7 +85,7 @@ private fun LabelAreaScreen(area: LabelArea, style: LabelStyle, onChange: (Label
             defaultLabel = stringResource(R.string.settings_color_default),
             onPick = {
                 picking = false
-                onChange(style.copy(color = it))
+                onChange { old -> old.copy(color = it) }
             },
             onDismiss = { picking = false },
         )

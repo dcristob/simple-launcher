@@ -7,6 +7,7 @@ import io.github.simplelauncher.gestures.LauncherAction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -113,5 +114,17 @@ class SettingsRepositoryTest {
         assertEquals(false, repo.setGesture(Gesture.DOUBLE_TAP, LauncherAction.None))
         assertEquals(false, repo.setIcons(IconSettings(shape = IconShape.CIRCLE)))
         assertEquals(false, repo.setLabelStyle(LabelArea.HOME, LabelStyle.defaultFor(LabelArea.DOCK)))
+    }
+
+    @Test fun updateReadsInsideEdit() = runTest {
+        val (repo, job) = open()
+        val a = async(Dispatchers.Default) { repo.update { it.copy(drawer = it.drawer.copy(columns = 4)) } }
+        val b = async(Dispatchers.Default) { repo.update { it.copy(icons = it.icons.copy(sizePercent = 120)) } }
+        assertEquals(true, a.await())
+        assertEquals(true, b.await())
+        val now = repo.appearance.first()
+        assertEquals(4, now.drawer.columns)
+        assertEquals(120, now.icons.sizePercent)
+        job.cancelAndJoin()
     }
 }

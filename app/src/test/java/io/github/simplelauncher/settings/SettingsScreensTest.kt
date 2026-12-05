@@ -50,7 +50,7 @@ class SettingsScreensTest {
             IconSettingsScreen(
                 icons = IconSettings(),
                 packs = listOf(IconPackInfo("a.pkg", "Pack A"), IconPackInfo("b.pkg", "Pack B")),
-                onChange = { changes += it },
+                onChange = { changes += it(IconSettings()) },
                 onBack = {},
             )
         }
@@ -78,7 +78,7 @@ class SettingsScreensTest {
 
     @Test fun labelShowToggles() {
         val changes = mutableListOf<Pair<LabelArea, LabelStyle>>()
-        rule.setContent { LabelSettingsScreen(appearance = Appearance(), onChange = { a, s -> changes += a to s }, onBack = {}) }
+        rule.setContent { LabelSettingsScreen(appearance = Appearance(), onChange = { a, change -> changes += a to change(LabelStyle.defaultFor(a)) }, onBack = {}) }
         rule.onNodeWithText("Dock").performClick()
         rule.onNodeWithText("Show labels").performClick()
         assertEquals(LabelArea.DOCK to LabelStyle.defaultFor(LabelArea.DOCK).copy(show = true), changes.single())

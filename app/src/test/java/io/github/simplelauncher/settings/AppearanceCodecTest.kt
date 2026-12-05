@@ -55,4 +55,73 @@ class AppearanceCodecTest {
         AppearanceCodec.writeLabel(prefs, LabelArea.HOME, LabelStyle.defaultFor(LabelArea.HOME))
         assertTrue(prefs.asMap().toString(), prefs.asMap().isEmpty())
     }
+
+    @Test fun defaultsMatch6a() {
+        val a = AppearanceCodec.read(mutablePreferencesOf())
+        assertEquals(Appearance(), a)
+        assertEquals(io.github.simplelauncher.layout.LayoutConfig(5, 6, 5), a.layout)
+        assertEquals(DockStyle(5, DockBackground.NONE, null, 30, 8), a.dock)
+        assertEquals(95, a.drawer.opacity)
+        assertEquals(DrawerRow.OFF, a.drawer.row)
+        assertEquals(FolderPreview.GRID, a.folders.preview)
+        assertTrue(a.general.dynamicColor)
+        assertEquals(GeneralSettings(), a.general)
+    }
+
+    @Test fun layoutRoundTrip() {
+        val prefs = mutablePreferencesOf()
+        val want = Appearance().withLayout(4, 5, 4)
+        AppearanceCodec.write(prefs, want)
+        assertEquals(want, AppearanceCodec.read(prefs))
+        assertEquals(4, prefs[intPreferencesKey("grid.columns")])
+        assertEquals(5, prefs[intPreferencesKey("grid.rows")])
+        assertEquals(4, prefs[intPreferencesKey("dock.slots")])
+    }
+
+    @Test fun styleRoundTrip() {
+        val prefs = mutablePreferencesOf()
+        val want = Appearance(
+            dock = DockStyle(5, DockBackground.PILL, 0xFF112233, 60, 16),
+            drawer = DrawerStyle(DrawerLayout.LIST, 4, 0xFF000000, 80, SearchPosition.BOTTOM, DrawerRow.FREQUENT),
+            folders = FolderStyle(FolderPreview.STACKED, 0xFF00FF00, 70),
+            general = GeneralSettings(ThemeMode.DARK, false, false, StatusIcons.LIGHT, true, 2),
+        )
+        AppearanceCodec.write(prefs, want)
+        assertEquals(want, AppearanceCodec.read(prefs))
+    }
+
+    @Test fun layoutOutOfRangeClamped() {
+        val prefs = mutablePreferencesOf(
+            intPreferencesKey("grid.columns") to 20,
+            intPreferencesKey("grid.rows") to 1,
+            intPreferencesKey("dock.slots") to 9,
+            intPreferencesKey("drawer.opacity") to -5,
+            intPreferencesKey("dock.padding") to 99,
+            intPreferencesKey("home.defaultPage") to -3,
+        )
+        val a = AppearanceCodec.read(prefs)
+        assertEquals(io.github.simplelauncher.layout.LayoutConfig(8, 3, 7), a.layout)
+        assertEquals(7, a.dock.slots)
+        assertEquals(0, a.drawer.opacity)
+        assertEquals(32, a.dock.paddingDp)
+        assertEquals(0, a.general.defaultPage)
+    }
+
+    @Test fun unknownEnumReadsDefault() {
+        val prefs = mutablePreferencesOf(
+            stringPreferencesKey("dock.background") to "HEXAGON",
+            stringPreferencesKey("drawer.row") to "X",
+        )
+        val a = AppearanceCodec.read(prefs)
+        assertEquals(DockBackground.NONE, a.dock.background)
+        assertEquals(DrawerRow.OFF, a.drawer.row)
+    }
+
+    @Test fun defaultRemovesKey() {
+        val prefs = mutablePreferencesOf()
+        AppearanceCodec.write(prefs, Appearance(drawer = DrawerStyle(columns = 4, row = DrawerRow.RECENT)))
+        AppearanceCodec.write(prefs, Appearance())
+        assertTrue(prefs.asMap().keys.none { it.name.startsWith("drawer.") })
+        assertTrue(prefs.asMap().isEmpty())
+    }
 }

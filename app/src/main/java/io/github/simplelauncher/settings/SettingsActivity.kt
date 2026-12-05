@@ -67,13 +67,13 @@ class SettingsActivity : ComponentActivity() {
                         IconSettingsScreen(
                             icons = appearance.icons,
                             packs = packs,
-                            onChange = { icons -> save { container.settings.setIcons(icons) } },
+                            onChange = { change -> save { container.settings.update { it.copy(icons = change(it.icons)) } } },
                             onBack = back,
                         )
                     }
                     Screen.LABELS -> LabelSettingsScreen(
                         appearance = appearance,
-                        onChange = { area, style -> save { container.settings.setLabelStyle(area, style) } },
+                        onChange = { area, change -> save { container.settings.update { it.copy(labels = it.labels + (area to change(it.label(area)))) } } },
                         onBack = back,
                     )
                     Screen.DRAWER -> DrawerSettingsScreen(

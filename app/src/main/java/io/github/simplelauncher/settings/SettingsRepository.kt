@@ -46,10 +46,17 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     suspend fun setGesture(gesture: Gesture, action: LauncherAction): Boolean =
         write { it[keyFor(gesture)] = ActionCodec.encode(action) }
 
-    suspend fun setIcons(icons: IconSettings): Boolean = write { AppearanceCodec.writeIcons(it, icons) }
+    suspend fun setIcons(icons: IconSettings): Boolean = update { it.copy(icons = icons) }
 
     suspend fun setLabelStyle(area: LabelArea, style: LabelStyle): Boolean =
-        write { AppearanceCodec.writeLabel(it, area, style) }
+        update { it.copy(labels = it.labels + (area to style)) }
+
+    /**
+     * Changes the appearance settings from their stored value, read and written in one edit, so two
+     * quick changes never overwrite each other. False if the settings file couldn't be written.
+     */
+    suspend fun update(change: (Appearance) -> Appearance): Boolean =
+        write { prefs -> AppearanceCodec.write(prefs, change(AppearanceCodec.read(prefs))) }
 
     private suspend fun write(change: (MutablePreferences) -> Unit): Boolean = try {
         store.edit(change)
