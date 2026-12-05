@@ -56,6 +56,9 @@ class GestureClassifier(private val t: GestureThresholds, private val blocked: (
     private var lastTapUp: Long? = null
     private var lastTapPos = Offset.Zero
 
+    /** True while a one-finger vertical swipe is ours: the caller consumes it so the pager can't take it over. */
+    val claimsSwipe: Boolean get() = phase == Phase.SWIPE
+
     val claimsMultiTouch: Boolean get() = phase == Phase.TWO || phase == Phase.TWO_SWIPE || phase == Phase.PINCH
 
     fun reset() {

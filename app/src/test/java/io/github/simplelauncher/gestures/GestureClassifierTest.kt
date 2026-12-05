@@ -181,4 +181,19 @@ class GestureClassifierTest {
         c.reset()
         assertNull(tap(200f, 200f, at = 150))
     }
+
+    @Test fun verticalSwipeClaimsTouchUntilUp() {
+        frame(0, p(1, 500f, 1500f))
+        assertFalse(c.claimsSwipe)
+        frame(10, p(1, 505f, 1480f))
+        assertTrue(c.claimsSwipe)
+        frame(20, p(1, 505f, 1480f, down = false))
+        assertFalse(c.claimsSwipe)
+    }
+
+    @Test fun horizontalSwipeNeverClaims() {
+        frame(0, p(1, 500f, 1500f))
+        frame(10, p(1, 530f, 1495f))
+        assertFalse(c.claimsSwipe)
+    }
 }

@@ -3,6 +3,10 @@ package io.github.simplelauncher.ui
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,5 +93,31 @@ class HomeGesturesTest {
         rule.onNodeWithTag("home").performTouchInput { swipeUp() }
         rule.waitForIdle()
         assertEquals(listOf(HomeTouch.Fired(Gesture.SWIPE_UP)), fired)
+    }
+
+    /**
+     * A swipe up with a natural sideways drift (about 15°) opens the drawer and leaves the pager
+     * alone: once the home screen claims a vertical swipe, the pager must not take it over.
+     */
+    @Test fun slantedSwipeUpBeatsThePager() {
+        val fired = mutableListOf<HomeTouch>()
+        lateinit var pager: PagerState
+        rule.setContent {
+            pager = rememberPagerState { 3 }
+            Box(Modifier.size(400.dp, 800.dp).testTag("home").homeGestures(enabled = true, onTouch = { fired += it })) {
+                HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize()) }
+            }
+        }
+        rule.onNodeWithTag("home").performTouchInput {
+            val start = Offset(centerX, bottom - 100f)
+            down(start)
+            // 20 steps up and to the left: 600 px up, 160 px sideways.
+            for (i in 1..20) moveTo(start + Offset(-8f * i, -30f * i))
+            up()
+        }
+        rule.waitForIdle()
+        assertEquals(listOf(HomeTouch.Fired(Gesture.SWIPE_UP)), fired)
+        assertEquals(0, pager.currentPage)
+        assertEquals(0f, pager.currentPageOffsetFraction)
     }
 }

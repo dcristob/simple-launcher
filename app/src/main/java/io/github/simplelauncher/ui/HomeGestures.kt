@@ -24,8 +24,9 @@ private val DOUBLE_TAP_SLOP = 100.dp
 /**
  * Global gestures over the home screen (see [GestureClassifier]). Put it on the container of the
  * pager and dock. Each event is read twice: at the Initial pass, where a claimed two-finger gesture
- * consumes it before the pager and icons see it; and at the Final pass, after the children, where the
- * classifier learns what they consumed. While [enabled] is false nothing is tracked, and turning it
+ * consumes it before the pager and icons see it; and at the Final pass, after the children's Main
+ * pass, where the classifier learns what they consumed (and a claimed one-finger swipe is consumed,
+ * which stops the pager, whose own slop check runs later in the Final pass). While [enabled] is false nothing is tracked, and turning it
  * back on starts fresh (no half-remembered double tap) from the next touch. The pointer node stays in
  * place either way: removing it mid-touch would cancel the children's gestures too (an icon drag
  * disables the gestures as it starts).
@@ -111,6 +112,9 @@ fun Modifier.homeGestures(
                     velocityY = if (allUp) velocity.calculateVelocity().y else 0f,
                 )
                 classifier.onFrame(frame)?.let(callback)
+                // Consumed only after the classifier read what the children did. At the Final pass we
+                // run before the pager, which then sees the swipe as taken and never starts a scroll.
+                if (classifier.claimsSwipe) event.changes.forEach { it.consume() }
                 if (allUp) {
                     fingers = 0
                     longPressDeadline = null

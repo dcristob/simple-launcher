@@ -28,7 +28,11 @@ fun Modifier.swipeUp(onSwipeUp: () -> Unit): Modifier = composed {
             val down = awaitFirstDown(requireUnconsumed = false)
             tracker.reset()
             while (true) {
-                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                val event = awaitPointerEvent()
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                // A second finger makes it a two-finger gesture or pinch, not this icon's swipe; and a
+                // change already consumed before us (the home screen claimed the touch) isn't ours either.
+                if (event.changes.count { it.pressed } > 1 || change.isConsumed) tracker.reject()
                 if (change.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) tracker.onLongPress()
                 val total = change.position - down.position
                 if (!change.pressed) {

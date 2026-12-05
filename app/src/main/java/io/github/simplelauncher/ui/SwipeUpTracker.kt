@@ -31,6 +31,11 @@ class SwipeUpTracker(private val slop: Float, private val minDistance: Float) {
         if (state == State.UNDECIDED) state = State.REJECTED
     }
 
+    /** Not a swipe on this icon after all (a second finger, or the home screen took the touch), even if claimed. */
+    fun reject() {
+        state = State.REJECTED
+    }
+
     fun reset() {
         state = State.UNDECIDED
     }

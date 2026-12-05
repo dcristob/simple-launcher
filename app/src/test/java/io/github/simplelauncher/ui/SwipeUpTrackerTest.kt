@@ -62,4 +62,18 @@ class SwipeUpTrackerTest {
         assertTrue(t.onMove(Offset(0f, -70f)))
         assertTrue(t.onUp(Offset(0f, -70f)))
     }
+
+    /** A second finger (a two-finger swipe or pinch starting on a folder) ends the folder's swipe, even once claimed. */
+    @Test fun rejectAfterClaimNeverFires() {
+        assertTrue(t.onMove(Offset(0f, -20f)))
+        t.reject()
+        assertFalse(t.onMove(Offset(0f, -80f)))
+        assertFalse(t.onUp(Offset(0f, -80f)))
+    }
+
+    @Test fun rejectWhileUndecided() {
+        t.reject()
+        assertFalse(t.onMove(Offset(0f, -80f)))
+        assertFalse(t.onUp(Offset(0f, -80f)))
+    }
 }
