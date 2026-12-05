@@ -41,6 +41,11 @@ import io.github.simplelauncher.layout.ItemContent
 import io.github.simplelauncher.drag.LocalDragController
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Clear
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import io.github.simplelauncher.ui.appContainer
+import kotlinx.coroutines.launch
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.stringResource
@@ -119,6 +124,17 @@ fun AppGridItem(
                 onClick = {
                     dismiss()
                     onAddToHome()
+                },
+            )
+            val container = appContainer()
+            val context = LocalContext.current
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.menu_hide_from_drawer)) },
+                leadingIcon = { Icon(Icons.Outlined.Clear, contentDescription = null) },
+                onClick = {
+                    dismiss()
+                    container.appScope.launch { container.customizations.setHidden(app.key, true) }
+                    Toast.makeText(context, R.string.app_hidden, Toast.LENGTH_SHORT).show()
                 },
             )
         }

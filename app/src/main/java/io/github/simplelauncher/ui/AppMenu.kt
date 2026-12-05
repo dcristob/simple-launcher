@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.ui.platform.LocalContext
+import io.github.simplelauncher.edit.AppEditActivity
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -29,7 +32,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Long-press menu for an app: its own shortcuts, then [extraItems] (e.g. "Add to home screen",
- * "Remove"), then App info and Uninstall when possible.
+ * "Remove"), then Edit, App info and Uninstall when possible.
  */
 @Composable
 fun AppMenu(
@@ -66,6 +69,16 @@ fun AppMenu(
         if (shortcuts.isNotEmpty()) HorizontalDivider()
 
         extraItems(onDismiss)
+
+        val context = LocalContext.current
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.menu_edit)) },
+            leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+            onClick = {
+                onDismiss()
+                context.startActivity(AppEditActivity.intent(context, app))
+            },
+        )
 
         DropdownMenuItem(
             text = { Text(stringResource(R.string.menu_app_info)) },

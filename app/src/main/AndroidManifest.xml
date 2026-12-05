@@ -60,6 +60,13 @@
             </intent-filter>
         </activity>
 
+        <!-- An app's Edit screen (name and icon), opened from its long-press menu. -->
+        <activity
+            android:name=".edit.AppEditActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name=".system.LauncherAccessibilityService"
             android:exported="true"

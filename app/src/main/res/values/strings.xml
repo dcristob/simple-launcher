@@ -63,4 +63,19 @@
     <string name="action_launch_app">Open an app…</string>
     <string name="action_open_named_app">Open %1$s</string>
     <string name="menu_launcher_settings">Launcher settings</string>
+    <string name="menu_edit">Edit</string>
+    <string name="menu_hide_from_drawer">Hide from drawer</string>
+    <string name="app_hidden">Hidden from the drawer</string>
+    <string name="edit_title">Edit</string>
+    <string name="edit_name">Name</string>
+    <string name="edit_change_icon">Change icon</string>
+    <string name="edit_icon_pack">Icon pack…</string>
+    <string name="edit_icon_image">Image…</string>
+    <string name="edit_icon_reset">Reset</string>
+    <string name="edit_save">Save</string>
+    <string name="edit_pick_pack">Choose an icon pack</string>
+    <string name="edit_no_packs">No icon packs installed</string>
+    <string name="edit_search_icons">Search icons</string>
+    <string name="edit_no_icons">No icons found</string>
+    <string name="edit_image_failed">Couldn\'t use that image</string>
 </resources>
