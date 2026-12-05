@@ -9,6 +9,7 @@ import io.github.simplelauncher.apps.AppKey
 import io.github.simplelauncher.settings.DrawerRow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
@@ -58,5 +59,15 @@ class LaunchHistoryRepository(private val store: DataStore<Preferences>, private
         runCatching {
             store.edit { it[key] = LaunchHistory.encode(LaunchHistory.record(LaunchHistory.decode(it[key].orEmpty()), app, now())) }
         }
+    }
+
+    /** Forgets every launch. */
+    suspend fun clear() {
+        runCatching { store.edit { it.remove(key) } }
+    }
+
+    /** Clears the history whenever [rows] turns the drawer row off, so turning it on starts empty. */
+    suspend fun clearWhenOff(rows: Flow<DrawerRow>) {
+        rows.distinctUntilChanged().collect { if (it == DrawerRow.OFF) clear() }
     }
 }

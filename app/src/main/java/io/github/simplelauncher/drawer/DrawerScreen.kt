@@ -1,6 +1,9 @@
 package io.github.simplelauncher.drawer
 
 import androidx.compose.foundation.background
+import io.github.simplelauncher.ui.safeTop
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import io.github.simplelauncher.ui.LocalAppearance
 import io.github.simplelauncher.settings.SearchPosition
@@ -183,7 +185,7 @@ fun DrawerScreen(
         modifier
             .fillMaxSize()
             .background(background)
-            .statusBarsPadding()
+            .windowInsetsPadding(WindowInsets.safeTop)
             .imePadding(),
     ) {
         if (style.search == SearchPosition.TOP) searchField(Modifier)

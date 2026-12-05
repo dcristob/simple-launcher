@@ -127,4 +127,11 @@ class SettingsRepositoryTest {
         assertEquals(120, now.icons.sizePercent)
         job.cancelAndJoin()
     }
+
+    /** A failed read must never hand the layout the default grid: it would move items for good. */
+    @Test fun storedAppearanceSkipsReadErrors() = runTest {
+        val stored = mutablePreferencesOf().also { AppearanceCodec.write(it, Appearance().withLayout(6, 7, 7)) }
+        val repo = SettingsRepository(FlakyStore(stored))
+        assertEquals(io.github.simplelauncher.layout.LayoutConfig(6, 7, 7), repo.storedAppearance.first().layout)
+    }
 }

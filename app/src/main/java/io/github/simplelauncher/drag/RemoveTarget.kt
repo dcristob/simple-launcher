@@ -1,12 +1,14 @@
 package io.github.simplelauncher.drag
 
 import androidx.compose.foundation.background
+import io.github.simplelauncher.ui.safeTop
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -41,7 +43,7 @@ fun RemoveTarget(modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .background(Color.Black.copy(alpha = if (hovering) 0.6f else 0.35f))
             .onGloballyPositioned { drag.register("remove", RemoveZone(it.boundsInWindow())) }
-            .statusBarsPadding()
+            .windowInsetsPadding(WindowInsets.safeTop)
             .height(56.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,

@@ -1,6 +1,7 @@
 package io.github.simplelauncher.folder
 
 import androidx.compose.foundation.Image
+import io.github.simplelauncher.ui.safeTop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -162,7 +162,7 @@ fun FolderPanel(
             Box(Modifier.fillMaxSize().background(SCRIM).pointerInput(Unit) { detectTapGestures { onClose() } })
         }
         val margin = with(density) { EDGE_MARGIN.toPx() }
-        val minTop = WindowInsets.statusBars.getTop(density) + with(density) { REMOVE_BAR_HEIGHT.toPx() } + margin
+        val minTop = WindowInsets.safeTop.getTop(density) + with(density) { REMOVE_BAR_HEIGHT.toPx() } + margin
         val screenBottom = with(density) { maxHeight.toPx() } - WindowInsets.navigationBars.getBottom(density) - margin
         val maxBottom = panelBottomLimit(anchor.top - margin, screenBottom, aboveAnchor = item.container == Container.DOCK)
         val top = panelTop(anchor.center.y, panelHeight.toFloat(), minTop, maxBottom)

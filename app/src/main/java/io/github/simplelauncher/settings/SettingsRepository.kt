@@ -42,6 +42,20 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     /** Icon and label settings; unreadable values give the defaults. */
     val appearance: Flow<Appearance> = prefs.map(AppearanceCodec::read).distinctUntilChanged()
 
+    /**
+     * The settings as actually stored: nothing is emitted for a failed read (it is retried), never
+     * the defaults in its place. The layout reads its grid from here, because fitting items to a
+     * default grid that isn't the user's would move them for good.
+     */
+    val storedAppearance: Flow<Appearance> = store.data
+        .retryWhen { e, _ ->
+            if (e !is IOException) return@retryWhen false
+            delay(RETRY_MS)
+            true
+        }
+        .map(AppearanceCodec::read)
+        .distinctUntilChanged()
+
     /** False if the settings file couldn't be written. */
     suspend fun setGesture(gesture: Gesture, action: LauncherAction): Boolean =
         write { it[keyFor(gesture)] = ActionCodec.encode(action) }

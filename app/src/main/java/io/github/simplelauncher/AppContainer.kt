@@ -75,7 +75,7 @@ class AppContainer(context: Context) {
 
     /** The home grid and dock size; null until the settings have been read (layout writes wait for it). */
     val layoutConfig: StateFlow<LayoutConfig?> =
-        settings.appearance.map { it.layout }.stateIn(appScope, SharingStarted.Eagerly, null)
+        settings.storedAppearance.map { it.layout }.stateIn(appScope, SharingStarted.Eagerly, null)
     val layoutRepository = LayoutRepository(database, layoutConfig)
 
     /** True once the settings have been read (home waits for it, so it never shows the default grid first). */
@@ -110,10 +110,13 @@ class AppContainer(context: Context) {
             if (appearance.value.drawer.row != DrawerRow.OFF) appScope.launch { launchHistory.record(key) }
         }
         appScope.launch {
-            // Repairs a layout that doesn't fit the stored grid (a crash between fitting and saving, a restore).
-            val config = layoutConfig.filterNotNull().first()
-            runCatching { layoutRepository.fitTo(config, settings.appearance.first().general.defaultPage) }
+            // Repairs a layout that doesn't fit the stored grid (a crash between fitting and saving, a
+            // restore), at start and whenever the stored grid changes; a no-op when everything fits.
+            layoutConfig.filterNotNull().collect { config ->
+                runCatching { layoutRepository.fitTo(config, appearance.value.general.defaultPage) }
+            }
         }
+        appScope.launch { launchHistory.clearWhenOff(settings.appearance.map { it.drawer.row }) }
         LayoutCleaner(
             appSource,
             layoutRepository,
