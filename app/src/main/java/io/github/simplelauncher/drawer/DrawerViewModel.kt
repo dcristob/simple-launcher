@@ -1,0 +1,50 @@
+package io.github.simplelauncher.drawer
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import io.github.simplelauncher.LauncherApplication
+import io.github.simplelauncher.apps.AppInfo
+import io.github.simplelauncher.search.AppSearch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+
+class DrawerViewModel(private val apps: StateFlow<List<AppInfo>>) : ViewModel() {
+
+    private val _query = MutableStateFlow("")
+    val query: StateFlow<String> = _query.asStateFlow()
+
+    val results: StateFlow<List<AppInfo>> =
+        combine(apps, _query) { a, q -> AppSearch.search(a, q) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun onQueryChange(q: String) {
+        _query.value = q
+    }
+
+    fun clearQuery() {
+        _query.value = ""
+    }
+
+    /** The app Enter should launch: the best match for a non-blank query, or null. */
+    fun topResult(): AppInfo? {
+        if (_query.value.isBlank()) return null
+        return AppSearch.search(apps.value, _query.value).firstOrNull()
+    }
+
+    companion object {
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val app = this[APPLICATION_KEY] as LauncherApplication
+                DrawerViewModel(app.container.appRepository.apps)
+            }
+        }
+    }
+}
