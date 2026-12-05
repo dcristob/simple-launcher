@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import io.github.simplelauncher.R
 
 /** The areas of settings, in the order the settings home lists them. */
-enum class SettingsSection { DRAWER, ICONS, LABELS, GESTURES }
+enum class SettingsSection { HOME, DOCK, DRAWER, FOLDERS, ICONS, LABELS, GESTURES, GENERAL }
 
 /**
  * The settings home: one row per area, in the spec's order (Home, Dock, Drawer, Folders, Icons,
@@ -36,7 +36,11 @@ fun SettingsScreen(onOpen: (SettingsSection) -> Unit, onBack: () -> Unit) {
         SettingsSection.entries.forEach { section ->
             item(key = section.name) {
                 val (title, summary) = when (section) {
+                    SettingsSection.HOME -> R.string.settings_home to R.string.settings_home_summary
+                    SettingsSection.DOCK -> R.string.settings_dock to R.string.settings_dock_summary
                     SettingsSection.DRAWER -> R.string.settings_drawer to R.string.settings_drawer_summary
+                    SettingsSection.FOLDERS -> R.string.settings_folders to R.string.settings_folders_summary
+                    SettingsSection.GENERAL -> R.string.settings_general to R.string.settings_general_summary
                     SettingsSection.ICONS -> R.string.settings_icons to R.string.settings_icons_summary
                     SettingsSection.LABELS -> R.string.settings_labels to R.string.settings_labels_summary
                     SettingsSection.GESTURES -> R.string.settings_gestures to R.string.settings_gestures_summary

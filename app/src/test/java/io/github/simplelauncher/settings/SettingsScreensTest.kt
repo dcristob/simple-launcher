@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -35,11 +36,13 @@ class SettingsScreensTest {
 
     private fun top(text: String) = rule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top
 
+    @Config(qualifiers = TALL)
     @Test fun mainListsSectionsInOrder() {
         val opened = mutableListOf<SettingsSection>()
         rule.setContent { SettingsScreen(onOpen = { opened += it }, onBack = {}) }
-        val tops = listOf("Drawer", "Icons", "Labels", "Gestures").map(::top)
+        val tops = listOf("Home", "Dock", "Drawer", "Folders", "Icons", "Labels", "Gestures", "General").map(::top)
         assertEquals(tops.sorted(), tops)
+        assertEquals(8, SettingsSection.entries.size)
         rule.onNodeWithText("Icons").performClick()
         assertEquals(listOf(SettingsSection.ICONS), opened)
     }
@@ -119,4 +122,104 @@ class SettingsScreensTest {
         rule.setContent { HiddenAppsScreen(apps = listOf(cam, zed), onSetHidden = { _, _ -> }, onBack = {}) }
         assertTrue(top("Zed") < top("Camera"))
     }
+
+    @Test fun gridSliderCallsWriter() {
+        val grids = mutableListOf<Pair<Int, Int>>()
+        rule.setContent {
+            HomeSettingsScreen(GridSize(), defaultPage = 0, pageCount = 2, onGrid = { c, r -> grids += c to r }, onDefaultPage = {}, onBack = {})
+        }
+        rule.onAllNodesWithTag(SLIDER_TAG)[0].performSemanticsAction(SemanticsActions.SetProgress) { it(4f) }
+        assertEquals(listOf(4 to 6), grids)
+    }
+
+    @Test fun defaultPageChoices() {
+        val pages = mutableListOf<Int>()
+        rule.setContent {
+            HomeSettingsScreen(GridSize(), defaultPage = 0, pageCount = 3, onGrid = { _, _ -> }, onDefaultPage = { pages += it }, onBack = {})
+        }
+        rule.onNodeWithText("Default page").performClick()
+        rule.onNodeWithText("Page 3").assertExists()
+        rule.onNodeWithText("Page 2").performClick()
+        assertEquals(listOf(1), pages)
+    }
+
+    @Test fun dockColourDisabledWithoutBackground() {
+        rule.setContent {
+            DockSettingsScreen(DockStyle(), labelsShown = false, onSlots = {}, onShowLabels = {}, onChange = {}, onBack = {})
+        }
+        rule.onNodeWithText("Colour").assertIsNotEnabled()
+    }
+
+    @Test fun dockBackgroundChoice() {
+        val changes = mutableListOf<DockStyle>()
+        rule.setContent {
+            DockSettingsScreen(DockStyle(), labelsShown = false, onSlots = {}, onShowLabels = {}, onChange = { changes += it(DockStyle()) }, onBack = {})
+        }
+        rule.onNodeWithText("Background").performClick()
+        rule.onNodeWithText("Pill").performClick()
+        assertEquals(listOf(DockStyle(background = DockBackground.PILL)), changes)
+    }
+
+    @Test fun drawerColumnsDisabledForList() {
+        rule.setContent {
+            DrawerSettingsScreen(DrawerStyle(layout = DrawerLayout.LIST), hiddenCount = 0, onChange = {}, onHiddenApps = {}, onBack = {})
+        }
+        rule.onAllNodesWithTag(SLIDER_TAG)[0].assertIsNotEnabled()
+    }
+
+    @Config(qualifiers = TALL)
+    @Test fun drawerRowChoice() {
+        val changes = mutableListOf<DrawerStyle>()
+        rule.setContent {
+            DrawerSettingsScreen(DrawerStyle(), hiddenCount = 0, onChange = { changes += it(DrawerStyle()) }, onHiddenApps = {}, onBack = {})
+        }
+        rule.onNodeWithText("Recent/frequent row").performClick()
+        rule.onNodeWithText("Frequent apps").performClick()
+        assertEquals(DrawerRow.FREQUENT, changes.single().row)
+    }
+
+    @Test fun statusIconsDisabledWhenBarHidden() {
+        rule.setContent {
+            GeneralSettingsScreen(GeneralSettings(statusBar = false), dynamicAvailable = true, onChange = {}, onBack = {})
+        }
+        rule.onNodeWithText("Status bar icons").assertIsNotEnabled()
+    }
+
+    @Test fun lockSwitchToggles() {
+        val changes = mutableListOf<GeneralSettings>()
+        rule.setContent {
+            GeneralSettingsScreen(GeneralSettings(), dynamicAvailable = false, onChange = { changes += it(GeneralSettings()) }, onBack = {})
+        }
+        rule.onNodeWithText("Material You").assertDoesNotExist()
+        rule.onNodeWithText("Lock home layout").performClick()
+        assertEquals(listOf(GeneralSettings(lockLayout = true)), changes)
+    }
+
+    @Test fun folderStyleChoice() {
+        val changes = mutableListOf<FolderStyle>()
+        rule.setContent { FolderSettingsScreen(FolderStyle(), onChange = { changes += it(FolderStyle()) }, onBack = {}) }
+        rule.onNodeWithText("Icon style").performClick()
+        rule.onNodeWithText("Stacked").performClick()
+        assertEquals(listOf(FolderStyle(preview = FolderPreview.STACKED)), changes)
+    }
+
+    @Test fun hexRejectsSign() {
+        assertEquals(null, parseHexColor("+12345"))
+        assertEquals(null, parseHexColor("-1"))
+        assertEquals(null, parseHexColor("-12345"))
+        assertEquals(0xFF123456, parseHexColor("123456"))
+    }
+
+    @Test fun hiddenAppsOrderedOnceLoaded() {
+        val cam = AppInfo(AppKey("cam", "cam.Main", 0), "Camera")
+        val zed = AppInfo(AppKey("zed", "zed.Main", 0), "Zed", hidden = true)
+        val apps = androidx.compose.runtime.mutableStateOf(emptyList<AppInfo>())
+        rule.setContent { HiddenAppsScreen(apps = apps.value, onSetHidden = { _, _ -> }, onBack = {}) }
+        apps.value = listOf(cam, zed)
+        rule.waitForIdle()
+        assertTrue(top("Zed") < top("Camera"))
+    }
 }
+
+/** A screen tall enough for every row of a settings list to be composed. */
+private const val TALL = "w411dp-h1600dp"

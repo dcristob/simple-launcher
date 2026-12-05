@@ -1,5 +1,6 @@
 package io.github.simplelauncher.settings
 
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -41,6 +42,10 @@ class SettingsActivity : ComponentActivity() {
                     Screen.MAIN -> SettingsScreen(
                         onOpen = { section ->
                             screen = when (section) {
+                                SettingsSection.HOME -> Screen.HOME
+                                SettingsSection.DOCK -> Screen.DOCK
+                                SettingsSection.FOLDERS -> Screen.FOLDERS
+                                SettingsSection.GENERAL -> Screen.GENERAL
                                 SettingsSection.DRAWER -> Screen.DRAWER
                                 SettingsSection.ICONS -> Screen.ICONS
                                 SettingsSection.LABELS -> Screen.LABELS
@@ -76,9 +81,43 @@ class SettingsActivity : ComponentActivity() {
                         onChange = { area, change -> save { container.settings.update { it.copy(labels = it.labels + (area to change(it.label(area)))) } } },
                         onBack = back,
                     )
+                    Screen.HOME -> {
+                        val pageCount by container.layoutRepository.pageCount.collectAsStateWithLifecycle(1)
+                        HomeSettingsScreen(
+                            grid = appearance.grid,
+                            defaultPage = appearance.general.defaultPage,
+                            pageCount = pageCount,
+                            onGrid = { columns, rows -> save { container.layoutSettings.setGrid(columns, rows) } },
+                            onDefaultPage = { page -> save { container.settings.update { it.copy(general = it.general.copy(defaultPage = page)) } } },
+                            onBack = back,
+                        )
+                    }
+                    Screen.DOCK -> DockSettingsScreen(
+                        dock = appearance.dock,
+                        labelsShown = appearance.label(LabelArea.DOCK).show,
+                        onSlots = { slots -> save { container.layoutSettings.setDockSlots(slots) } },
+                        onShowLabels = { show ->
+                            save { container.settings.update { it.copy(labels = it.labels + (LabelArea.DOCK to it.label(LabelArea.DOCK).copy(show = show))) } }
+                        },
+                        onChange = { change -> save { container.settings.update { it.copy(dock = change(it.dock)) } } },
+                        onBack = back,
+                    )
                     Screen.DRAWER -> DrawerSettingsScreen(
+                        drawer = appearance.drawer,
                         hiddenCount = apps.count { it.hidden },
+                        onChange = { change -> save { container.settings.update { it.copy(drawer = change(it.drawer)) } } },
                         onHiddenApps = { screen = Screen.HIDDEN_APPS },
+                        onBack = back,
+                    )
+                    Screen.FOLDERS -> FolderSettingsScreen(
+                        folders = appearance.folders,
+                        onChange = { change -> save { container.settings.update { it.copy(folders = change(it.folders)) } } },
+                        onBack = back,
+                    )
+                    Screen.GENERAL -> GeneralSettingsScreen(
+                        general = appearance.general,
+                        dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+                        onChange = { change -> save { container.settings.update { it.copy(general = change(it.general)) } } },
                         onBack = back,
                     )
                     Screen.HIDDEN_APPS -> HiddenAppsScreen(
@@ -92,7 +131,7 @@ class SettingsActivity : ComponentActivity() {
     }
 
     private enum class Screen {
-        MAIN, GESTURES, ICONS, LABELS, DRAWER, HIDDEN_APPS;
+        MAIN, HOME, DOCK, DRAWER, FOLDERS, GESTURES, ICONS, LABELS, GENERAL, HIDDEN_APPS;
 
         val parent: Screen get() = if (this == HIDDEN_APPS) DRAWER else MAIN
     }

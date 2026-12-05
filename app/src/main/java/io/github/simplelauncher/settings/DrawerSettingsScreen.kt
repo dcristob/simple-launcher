@@ -33,10 +33,64 @@ import io.github.simplelauncher.icons.rememberAppIcon
 import io.github.simplelauncher.search.AppSearch
 import io.github.simplelauncher.ui.appContainer
 
-/** The Drawer section. Milestone 6a has only the hidden apps; 6b adds the drawer's style. */
+/** The Drawer section: layout, colours, search box, the recent/frequent row, then the hidden apps. */
 @Composable
-fun DrawerSettingsScreen(hiddenCount: Int, onHiddenApps: () -> Unit, onBack: () -> Unit) {
+fun DrawerSettingsScreen(
+    drawer: DrawerStyle,
+    hiddenCount: Int,
+    onChange: (change: (DrawerStyle) -> DrawerStyle) -> Unit,
+    onHiddenApps: () -> Unit,
+    onBack: () -> Unit,
+) {
     SettingsScaffold(stringResource(R.string.settings_drawer), onBack) {
+        item {
+            ChoiceRow(
+                stringResource(R.string.settings_drawer_layout),
+                listOf(DrawerLayout.GRID to stringResource(R.string.settings_drawer_grid), DrawerLayout.LIST to stringResource(R.string.settings_drawer_list)),
+                drawer.layout,
+                onPick = { v -> onChange { it.copy(layout = v) } },
+            )
+        }
+        item {
+            SliderRow(
+                title = stringResource(R.string.settings_grid_columns),
+                value = drawer.columns,
+                range = DrawerStyle.MIN_COLUMNS..DrawerStyle.MAX_COLUMNS,
+                step = 1,
+                format = R.string.settings_number,
+                onChange = { v -> onChange { it.copy(columns = v) } },
+                enabled = drawer.layout == DrawerLayout.GRID,
+            )
+        }
+        item {
+            ColorRow(
+                stringResource(R.string.settings_background_color),
+                drawer.color,
+                stringResource(R.string.settings_color_default),
+                onPick = { v -> onChange { it.copy(color = v) } },
+            )
+        }
+        item { OpacityRow(drawer.opacity, { v -> onChange { it.copy(opacity = v) } }) }
+        item {
+            ChoiceRow(
+                stringResource(R.string.settings_search_box),
+                listOf(SearchPosition.TOP to stringResource(R.string.settings_search_top), SearchPosition.BOTTOM to stringResource(R.string.settings_search_bottom)),
+                drawer.search,
+                onPick = { v -> onChange { it.copy(search = v) } },
+            )
+        }
+        item {
+            ChoiceRow(
+                stringResource(R.string.settings_drawer_row),
+                listOf(
+                    DrawerRow.OFF to stringResource(R.string.settings_drawer_row_off),
+                    DrawerRow.RECENT to stringResource(R.string.settings_drawer_row_recent),
+                    DrawerRow.FREQUENT to stringResource(R.string.settings_drawer_row_frequent),
+                ),
+                drawer.row,
+                onPick = { v -> onChange { it.copy(row = v) } },
+            )
+        }
         item {
             SettingRow(
                 stringResource(R.string.settings_hidden_apps),
@@ -51,8 +105,8 @@ fun DrawerSettingsScreen(hiddenCount: Int, onHiddenApps: () -> Unit, onBack: () 
 @Composable
 fun HiddenAppsScreen(apps: List<AppInfo>, onSetHidden: (AppKey, Boolean) -> Unit, onBack: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    // The order is fixed when the screen opens, so a row doesn't jump away when it is ticked.
-    val firstHidden = remember { apps.filter { it.hidden }.mapTo(HashSet()) { it.key } }
+    // The order is fixed once the apps are known, so a row doesn't jump away when it is ticked.
+    val firstHidden = remember(apps.isNotEmpty()) { apps.filter { it.hidden }.mapTo(HashSet()) { it.key } }
     val shown = remember(apps, query) {
         AppSearch.search(apps, query).let { found ->
             if (query.isBlank()) found.sortedByDescending { it.key in firstHidden } else found

@@ -197,6 +197,59 @@ fun ColorDialog(title: String, color: Long?, defaultLabel: String, onPick: (Long
 fun parseHexColor(text: String): Long? {
     val digits = text.trim().removePrefix("#")
     if (digits.length != 6 && digits.length != 8) return null
+    if (!digits.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
     val value = digits.toLongOrNull(16) ?: return null
     return if (digits.length == 6) 0xFF000000 or value else value
+}
+
+/** A setting with a few named values: the row shows the current one, a tap opens the choices. */
+@Composable
+fun <T> ChoiceRow(title: String, options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit, enabled: Boolean = true) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    SettingRow(title, options.firstOrNull { it.first == selected }?.second, onClick = { open = true }, enabled = enabled)
+    if (open) {
+        ChoiceDialog(
+            title = title,
+            options = options,
+            selected = selected,
+            onPick = {
+                open = false
+                if (it != selected) onPick(it)
+            },
+            onDismiss = { open = false },
+        )
+    }
+}
+
+/** A colour setting: the row shows the hex value (or [defaultLabel]), a tap opens [ColorDialog]. */
+@Composable
+fun ColorRow(title: String, color: Long?, defaultLabel: String, onPick: (Long?) -> Unit, enabled: Boolean = true) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    SettingRow(title, color?.let { "#%06X".format(it and 0xFFFFFF) } ?: defaultLabel, onClick = { open = true }, enabled = enabled)
+    if (open) {
+        ColorDialog(
+            title = title,
+            color = color,
+            defaultLabel = defaultLabel,
+            onPick = {
+                open = false
+                onPick(it)
+            },
+            onDismiss = { open = false },
+        )
+    }
+}
+
+/** An opacity in percent, 0–100 in steps of 5. */
+@Composable
+fun OpacityRow(value: Int, onChange: (Int) -> Unit, enabled: Boolean = true) {
+    SliderRow(
+        title = stringResource(R.string.settings_opacity),
+        value = value,
+        range = 0..100,
+        step = 5,
+        format = R.string.settings_percent,
+        onChange = onChange,
+        enabled = enabled,
+    )
 }
