@@ -34,6 +34,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.util.Consumer
 import androidx.core.view.WindowCompat
@@ -59,17 +61,23 @@ class HomeActivity : ComponentActivity() {
                 SideEffect {
                     dragController.onDrop = { subject, result ->
                         homeViewModel.onDrop(subject, result) {
-                            Toast.makeText(this, R.string.drop_no_room, Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@HomeActivity, R.string.drop_no_room, Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
-                var drawerOpen by rememberSaveable { mutableStateOf(false) }
+                // DRAGGING_OUT is never restored: a drag can't survive recreation.
+                var drawerState by rememberSaveable(stateSaver = DrawerStateSaver) { mutableStateOf(DrawerState.CLOSED) }
+                val drawerOpen = drawerState == DrawerState.OPEN
                 val pageCount by homeViewModel.pageCount.collectAsStateWithLifecycle()
                 val pagerState = rememberPagerState { pageCount + if (dragController.isDragging) 1 else 0 }
                 val scope = rememberCoroutineScope()
                 val closeDrawer = {
-                    drawerOpen = false
+                    drawerState = DrawerState.CLOSED
                     drawerViewModel.clearQuery()
+                }
+                // A drag out of the drawer keeps the drawer composed (invisible) until the drag ends.
+                LaunchedEffect(dragController.isDragging) {
+                    if (!dragController.isDragging && drawerState == DrawerState.DRAGGING_OUT) closeDrawer()
                 }
 
                 // Home while home: close the drawer, or go back to the first page.
@@ -101,14 +109,26 @@ class HomeActivity : ComponentActivity() {
                         HomeScreen(
                             viewModel = homeViewModel,
                             pagerState = pagerState,
-                            onOpenDrawer = { drawerOpen = true },
+                            onOpenDrawer = { drawerState = DrawerState.OPEN },
                         )
                         AnimatedVisibility(
-                            visible = drawerOpen,
+                            visible = drawerState != DrawerState.CLOSED,
                             enter = slideInVertically { it } + fadeIn(),
                             exit = slideOutVertically { it } + fadeOut(),
                         ) {
-                            DrawerScreen(viewModel = drawerViewModel, onClose = closeDrawer)
+                            DrawerScreen(
+                                viewModel = drawerViewModel,
+                                onClose = closeDrawer,
+                                onDragOut = { drawerState = DrawerState.DRAGGING_OUT },
+                                onAddToHome = { key ->
+                                    homeViewModel.addToHome(key, dragController.currentPage)
+                                    closeDrawer()
+                                    Toast.makeText(this@HomeActivity, R.string.added_to_home, Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.graphicsLayer {
+                                    alpha = if (drawerState == DrawerState.DRAGGING_OUT) 0f else 1f
+                                },
+                            )
                         }
                     }
                 }
@@ -116,6 +136,13 @@ class HomeActivity : ComponentActivity() {
         }
     }
 }
+
+enum class DrawerState { CLOSED, OPEN, DRAGGING_OUT }
+
+private val DrawerStateSaver = Saver<DrawerState, String>(
+    save = { (if (it == DrawerState.DRAGGING_OUT) DrawerState.CLOSED else it).name },
+    restore = { DrawerState.valueOf(it) },
+)
 
 @Composable
 private fun LauncherTheme(content: @Composable () -> Unit) {

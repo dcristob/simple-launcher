@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.simplelauncher.LauncherApplication
 import io.github.simplelauncher.R
+import io.github.simplelauncher.apps.AppKey
 
 /** Pull-down distance (dp) past the top of the list that closes the drawer. */
 private const val CLOSE_PULL_DP = 96
@@ -54,7 +55,13 @@ private const val CLOSE_PULL_DP = 96
 private const val CLOSE_FLING_VELOCITY = 2000f
 
 @Composable
-fun DrawerScreen(viewModel: DrawerViewModel, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun DrawerScreen(
+    viewModel: DrawerViewModel,
+    onClose: () -> Unit,
+    onDragOut: () -> Unit,
+    onAddToHome: (AppKey) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val container = (LocalContext.current.applicationContext as LauncherApplication).container
     val query by viewModel.query.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
@@ -156,6 +163,14 @@ fun DrawerScreen(viewModel: DrawerViewModel, onClose: () -> Unit, modifier: Modi
                     iconCache = container.iconCache,
                     actions = container.appActions,
                     onLaunched = closeOnLaunch,
+                    onDragOut = {
+                        keyboard?.hide()
+                        onDragOut()
+                    },
+                    onAddToHome = {
+                        keyboard?.hide()
+                        onAddToHome(app.key)
+                    },
                 )
             }
         }
