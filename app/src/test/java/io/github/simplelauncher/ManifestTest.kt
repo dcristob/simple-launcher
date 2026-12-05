@@ -47,4 +47,21 @@ class ManifestTest {
         }
         assertEquals(true, "android.appwidget.action.APPWIDGET_UPDATE" in actions)
     }
+
+    /** Icon packs declare these actions; Android 11+ only lists them if we query for them. */
+    @Test fun iconPacksAreVisible() {
+        val actions = queryActions()
+        assertEquals(true, "org.adw.launcher.THEMES" in actions)
+        assertEquals(true, "com.novalauncher.THEME" in actions)
+    }
+
+    private fun queryActions(): List<String> {
+        val doc = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+            .newDocumentBuilder().parse(java.io.File("src/main/AndroidManifest.xml"))
+        val queries = doc.getElementsByTagName("queries")
+        return (0 until queries.length).flatMap { i ->
+            val nodes = (queries.item(i) as org.w3c.dom.Element).getElementsByTagName("action")
+            (0 until nodes.length).map { (nodes.item(it) as org.w3c.dom.Element).getAttributeNS("http://schemas.android.com/apk/res/android", "name") }
+        }
+    }
 }
