@@ -1,6 +1,7 @@
 package io.github.simplelauncher.layout
 
 import io.github.simplelauncher.apps.AppKey
+import io.github.simplelauncher.gestures.LauncherAction
 
 /** Where a layout row lives. [FOLDER] is only used by the apps inside a folder, never by a [HomeItem]. */
 enum class Container { DESKTOP, DOCK, FOLDER }
@@ -26,6 +27,9 @@ sealed interface SwipeAction {
     data object None : SwipeAction
     data object FirstApp : SwipeAction
     data class App(val entryId: Long) : SwipeAction
+
+    /** A global action (lock screen, notifications, any app…), as the home gestures offer. */
+    data class Global(val action: LauncherAction) : SwipeAction
 }
 
 val ItemContent.appKey: AppKey? get() = (this as? ItemContent.App)?.key

@@ -2,6 +2,7 @@ package io.github.simplelauncher.layout
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.simplelauncher.apps.AppKey
+import io.github.simplelauncher.gestures.LauncherAction
 import io.github.simplelauncher.layout.db.HomeItemEntity
 import io.github.simplelauncher.layout.db.LauncherDatabase
 import kotlinx.coroutines.flow.first
@@ -221,5 +222,49 @@ class FolderRepositoryTest {
             }
         }
         assertEquals(listOf(key("a"), AppKey("c", "c.Other", 0)), folder().entries.map { it.app })
+    }
+
+    private suspend fun folderRow() = db.layoutDao().allFolders().single()
+
+    @Test
+    fun updateFolder_globalActionRoundTrips() = runTest {
+        makeFolder("a", "b")
+        repo.updateFolder(folderItem().id, "", SwipeAction.Global(LauncherAction.ExpandNotifications), coverMode = false)
+        assertEquals(SwipeAction.Global(LauncherAction.ExpandNotifications), folder().swipe)
+        assertEquals("ACTION:NOTIFICATIONS", folderRow().swipeAction)
+        assertNull(folderRow().swipeEntryId)
+    }
+
+    @Test
+    fun globalLaunchAppRoundTrips() = runTest {
+        makeFolder("a", "b")
+        val action = SwipeAction.Global(LauncherAction.LaunchApp(key("x")))
+        repo.updateFolder(folderItem().id, "", action, coverMode = true)
+        assertEquals(action, folder().swipe)
+    }
+
+    @Test
+    fun unknownStoredActionReadsAsFirstApp() = runTest {
+        makeFolder("a", "b")
+        repo.updateFolder(folderItem().id, "", SwipeAction.None, coverMode = false)
+        db.layoutDao().updateFolder(folderRow().copy(swipeAction = "ACTION:FUTURE"))
+        assertEquals(SwipeAction.FirstApp, folder().swipe)
+    }
+
+    @Test
+    fun actionNoneReadsAsNone() = runTest {
+        makeFolder("a", "b")
+        repo.updateFolder(folderItem().id, "", SwipeAction.FirstApp, coverMode = false)
+        db.layoutDao().updateFolder(folderRow().copy(swipeAction = "ACTION:NONE"))
+        assertEquals(SwipeAction.None, folder().swipe)
+    }
+
+    @Test
+    fun removingAnAppKeepsGlobalAction() = runTest {
+        makeFolder("a", "b", "c")
+        repo.updateFolder(folderItem().id, "", SwipeAction.Global(LauncherAction.LockScreen), coverMode = false)
+        repo.remove(entryId("b"))
+        assertEquals(SwipeAction.Global(LauncherAction.LockScreen), folder().swipe)
+        assertEquals("a,c", names())
     }
 }

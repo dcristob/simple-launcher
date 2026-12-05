@@ -51,6 +51,7 @@ import io.github.simplelauncher.layout.HomeItem
 import io.github.simplelauncher.layout.ItemContent
 import io.github.simplelauncher.ui.appContainer
 import io.github.simplelauncher.ui.longPressDrag
+import io.github.simplelauncher.ui.LocalActionRunner
 import io.github.simplelauncher.ui.swipeUp
 
 private val FOLDER_BACKGROUND = Color.White.copy(alpha = 0.3f)
@@ -76,6 +77,7 @@ fun FolderIcon(
 ) {
     val container = appContainer()
     val drag = LocalDragController.current
+    val runAction = LocalActionRunner.current
     val haptics = LocalHapticFeedback.current
     var menuOpen by remember { mutableStateOf(false) }
     var bounds by remember { mutableStateOf(Rect.Zero) }
@@ -86,6 +88,7 @@ fun FolderIcon(
         FolderAction.Open -> onOpen(bounds)
         is FolderAction.Launch -> container.appActions.launch(action.app, null)
         FolderAction.Nothing -> Unit
+        is FolderAction.Run -> runAction(action.action)
     }
 
     Box(modifier.alpha(if (beingDragged) 0.3f else 1f), contentAlignment = Alignment.Center) {

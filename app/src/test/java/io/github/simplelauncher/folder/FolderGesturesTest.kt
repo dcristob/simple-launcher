@@ -1,6 +1,7 @@
 package io.github.simplelauncher.folder
 
 import io.github.simplelauncher.apps.AppKey
+import io.github.simplelauncher.gestures.LauncherAction
 import io.github.simplelauncher.layout.FolderEntry
 import io.github.simplelauncher.layout.ItemContent
 import io.github.simplelauncher.layout.SwipeAction
@@ -50,5 +51,19 @@ class FolderGesturesTest {
         val f = folder(cover = true, entries = emptyList())
         assertEquals(FolderAction.Open, FolderGestures.onTap(f))
         assertEquals(FolderAction.Nothing, FolderGestures.onSwipeUp(folder(entries = emptyList())))
+    }
+
+    @Test fun globalSwipeRunsAction() {
+        val f = folder(SwipeAction.Global(LauncherAction.LockScreen))
+        assertEquals(FolderAction.Run(LauncherAction.LockScreen), FolderGestures.onSwipeUp(f))
+        assertEquals(FolderAction.Open, FolderGestures.onTap(f))
+        assertNull(FolderGestures.coverIcon(f))
+    }
+
+    @Test fun coverModeGlobalTapRunsAction() {
+        val f = folder(SwipeAction.Global(LauncherAction.OpenRecents), cover = true)
+        assertEquals(FolderAction.Run(LauncherAction.OpenRecents), FolderGestures.onTap(f))
+        assertEquals(FolderAction.Open, FolderGestures.onSwipeUp(f))
+        assertEquals(k("a"), FolderGestures.coverIcon(f))
     }
 }

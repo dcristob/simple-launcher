@@ -23,7 +23,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +35,9 @@ import io.github.simplelauncher.apps.AppInfo
 import io.github.simplelauncher.apps.AppKey
 import io.github.simplelauncher.layout.ItemContent
 import io.github.simplelauncher.layout.SwipeAction
+import io.github.simplelauncher.gestures.LauncherAction
+import io.github.simplelauncher.settings.ActionPickerDialog
+import io.github.simplelauncher.settings.actionLabel
 
 /** Edit a folder: its name, what swipe up does, and cover mode. */
 @Composable
@@ -44,9 +47,11 @@ fun FolderEditDialog(
     onDismiss: () -> Unit,
     onSave: (name: String, swipe: SwipeAction, coverMode: Boolean) -> Unit,
 ) {
-    var name by remember { mutableStateOf(folder.name) }
-    var swipe by remember { mutableStateOf(folder.swipe) }
-    var cover by remember { mutableStateOf(folder.coverMode) }
+    // Saveable, so rotating with the dialog open keeps the edits.
+    var name by rememberSaveable { mutableStateOf(folder.name) }
+    var swipe by rememberSaveable(stateSaver = SwipeState.Saver) { mutableStateOf(folder.swipe) }
+    var cover by rememberSaveable { mutableStateOf(folder.coverMode) }
+    var pickingAction by rememberSaveable { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -75,6 +80,11 @@ fun FolderEditDialog(
                         val choice = SwipeAction.App(entry.id)
                         SwipeChoice(labels[entry.app]?.label ?: entry.app.packageName, swipe == choice) { swipe = choice }
                     }
+                    val global = swipe as? SwipeAction.Global
+                    SwipeChoice(
+                        if (global != null) actionLabel(global.action, labels) else stringResource(R.string.folder_swipe_other),
+                        global != null,
+                    ) { pickingAction = true }
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(
@@ -100,6 +110,19 @@ fun FolderEditDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_cancel)) }
         },
     )
+    if (pickingAction) {
+        ActionPickerDialog(
+            title = stringResource(R.string.folder_swipe_up),
+            current = (swipe as? SwipeAction.Global)?.action ?: LauncherAction.None,
+            apps = labels.values.toList(),
+            exclude = setOf(LauncherAction.None),
+            onDismiss = { pickingAction = false },
+            onPick = {
+                swipe = SwipeAction.Global(it)
+                pickingAction = false
+            },
+        )
+    }
 }
 
 @Composable

@@ -18,6 +18,7 @@
     <string name="folder_swipe_up">Swipe up</string>
     <string name="folder_swipe_none">Do nothing</string>
     <string name="folder_swipe_first">Open first app</string>
+    <string name="folder_swipe_other">Other action…</string>
     <string name="folder_cover_mode">Cover mode</string>
     <string name="folder_cover_mode_summary">Tap opens the app, swipe up opens the folder</string>
     <string name="dialog_save">Save</string>

@@ -2,6 +2,8 @@ package io.github.simplelauncher.layout
 
 import androidx.room.withTransaction
 import io.github.simplelauncher.apps.AppKey
+import io.github.simplelauncher.gestures.ActionCodec
+import io.github.simplelauncher.gestures.LauncherAction
 import io.github.simplelauncher.layout.db.FolderEntity
 import io.github.simplelauncher.layout.db.HomeItemEntity
 import io.github.simplelauncher.layout.db.LauncherDatabase
@@ -106,6 +108,7 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
             SwipeAction.None -> SWIPE_NONE to null
             SwipeAction.FirstApp -> SWIPE_FIRST_APP to null
             is SwipeAction.App -> SWIPE_APP to swipe.entryId
+            is SwipeAction.Global -> SWIPE_ACTION_PREFIX + ActionCodec.encode(swipe.action) to null
         }
         val folder = FolderEntity(folderId, name.trim(), action, entryId, coverMode)
         if (dao.allFolders().any { it.id == folderId }) dao.updateFolder(folder) else dao.insertFolder(folder)
@@ -247,9 +250,10 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
         name = meta?.name.orEmpty(),
         entries = entries,
         swipe = when (meta?.swipeAction) {
+            null -> SwipeAction.FirstApp
             SWIPE_NONE -> SwipeAction.None
             SWIPE_APP -> meta.swipeEntryId?.let { SwipeAction.App(it) } ?: SwipeAction.FirstApp
-            else -> SwipeAction.FirstApp
+            else -> globalSwipe(meta.swipeAction)
         },
         coverMode = meta?.coverMode ?: false,
     )
@@ -258,5 +262,18 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
         const val SWIPE_NONE = "NONE"
         const val SWIPE_FIRST_APP = "FIRST_APP"
         const val SWIPE_APP = "APP"
+
+        /** A global action: "ACTION:" + its [ActionCodec] token. */
+        const val SWIPE_ACTION_PREFIX = "ACTION:"
+
+        /** "ACTION:NONE" is plain None; anything unreadable is the default, FirstApp. */
+        fun globalSwipe(stored: String): SwipeAction {
+            if (!stored.startsWith(SWIPE_ACTION_PREFIX)) return SwipeAction.FirstApp
+            return when (val action = ActionCodec.decode(stored.removePrefix(SWIPE_ACTION_PREFIX))) {
+                null -> SwipeAction.FirstApp
+                LauncherAction.None -> SwipeAction.None
+                else -> SwipeAction.Global(action)
+            }
+        }
     }
 }
