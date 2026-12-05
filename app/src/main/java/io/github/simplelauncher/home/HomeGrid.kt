@@ -77,6 +77,7 @@ fun HomeGrid(
                         onRemove = { onRemove(item.id) },
                         modifier = itemModifier,
                     )
+                    is ItemContent.Widget -> Unit // drawn from Task 8 on
                 }
             }
         }

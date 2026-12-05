@@ -2,6 +2,7 @@ package io.github.simplelauncher.layout
 
 import io.github.simplelauncher.apps.AppKey
 import io.github.simplelauncher.gestures.LauncherAction
+import io.github.simplelauncher.widget.WidgetProvider
 
 /** Where a layout row lives. [FOLDER] is only used by the apps inside a folder, never by a [HomeItem]. */
 enum class Container { DESKTOP, DOCK, FOLDER }
@@ -17,6 +18,9 @@ sealed interface ItemContent {
         val swipe: SwipeAction = SwipeAction.FirstApp,
         val coverMode: Boolean = false,
     ) : ItemContent
+
+    /** A widget from [provider]. [appWidgetId] null means "needs setup" (restored, or unbound). */
+    data class Widget(val provider: WidgetProvider, val appWidgetId: Int?) : ItemContent
 }
 
 /** One app inside a folder; [id] is its own layout row id. */
@@ -34,7 +38,7 @@ sealed interface SwipeAction {
 
 val ItemContent.appKey: AppKey? get() = (this as? ItemContent.App)?.key
 
-/** One app or folder placed on the home screen or dock. Dock items always have page = 0, y = 0 and x = slot. */
+/** One app, folder or widget placed on the home screen or dock. Dock items always have page = 0, y = 0 and x = slot. */
 data class HomeItem(
     val id: Long,
     val container: Container,

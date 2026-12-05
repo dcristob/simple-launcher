@@ -46,6 +46,7 @@ object GridLogic {
             return when (occupant.content) {
                 is ItemContent.Folder -> DropPlan.AddToFolder(occupant.id)
                 is ItemContent.App -> DropPlan.CreateFolder(occupant.id)
+                is ItemContent.Widget -> DropPlan.Reject // Task 2 replaces this with a reflow
             }
         }
         val to = nearestFree(items, container, page, cell, config, ignoreId = draggedId) ?: return DropPlan.Reject

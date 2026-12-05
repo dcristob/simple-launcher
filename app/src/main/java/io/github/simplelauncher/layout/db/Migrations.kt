@@ -32,5 +32,17 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+/**
+ * v2 → v3: widgets. `home_items` gains two nullable columns, `appWidgetId` and `widgetProvider`;
+ * nothing else changes, so no table rebuild. Column SQL as in schemas/…/3.json:
+ * `appWidgetId` INTEGER, `widgetProvider` TEXT.
+ */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `home_items` ADD COLUMN `appWidgetId` INTEGER")
+        db.execSQL("ALTER TABLE `home_items` ADD COLUMN `widgetProvider` TEXT")
+    }
+}
+
 /** Every migration, in order. Production and tests use this same list. */
-val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
+val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)

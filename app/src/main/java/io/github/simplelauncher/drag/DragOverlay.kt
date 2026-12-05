@@ -35,6 +35,7 @@ fun DragOverlay() {
                 icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(DRAG_ICON_SIZE)) }
             }
             is ItemContent.Folder -> FolderPicture(content, DRAG_ICON_SIZE)
+            is ItemContent.Widget -> Unit // drawn from Task 7 on
         }
     }
 }

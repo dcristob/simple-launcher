@@ -20,18 +20,23 @@ data class HomeItemEntity(
     val y: Int,
     val spanX: Int = 1,
     val spanY: Int = 1,
-    /** "APP" or "FOLDER". */
+    /** "APP", "FOLDER" or "WIDGET". */
     val kind: String = KIND_APP,
-    /** `AppKey.flatten()`; null exactly when [kind] is FOLDER. */
+    /** `AppKey.flatten()`; null exactly when [kind] is FOLDER or WIDGET. */
     val appKey: String?,
-    /** Denormalized from [appKey] for the uninstall query. */
+    /** Denormalized from [appKey] (a widget: its provider's package and user) for the uninstall query. */
     val packageName: String?,
     val userSerial: Long?,
     /** Set exactly when [container] is "FOLDER". */
     val folderId: Long? = null,
+    /** A widget's host ID; null on a widget row means "needs setup". */
+    val appWidgetId: Int? = null,
+    /** A widget's provider, `ComponentName.flattenToString()` form ("pkg/cls"). */
+    val widgetProvider: String? = null,
 ) {
     companion object {
         const val KIND_APP = "APP"
         const val KIND_FOLDER = "FOLDER"
+        const val KIND_WIDGET = "WIDGET"
     }
 }

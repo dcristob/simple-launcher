@@ -8,6 +8,7 @@ import io.github.simplelauncher.layout.db.FolderEntity
 import io.github.simplelauncher.layout.db.HomeItemEntity
 import io.github.simplelauncher.layout.db.LauncherDatabase
 import io.github.simplelauncher.layout.db.LayoutMetaEntity
+import io.github.simplelauncher.widget.WidgetProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -240,6 +241,10 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
             if (c == Container.FOLDER) return@mapNotNull null
             val content = when (row.kind) {
                 HomeItemEntity.KIND_FOLDER -> folderContent(folderById[row.id], entriesByFolder[row.id].orEmpty())
+                HomeItemEntity.KIND_WIDGET -> ItemContent.Widget(
+                    WidgetProvider.of(row.widgetProvider, row.userSerial) ?: return@mapNotNull null,
+                    row.appWidgetId,
+                )
                 else -> ItemContent.App(row.appKey?.let(AppKey::unflatten) ?: return@mapNotNull null)
             }
             HomeItem(row.id, c, row.page, row.x, row.y, content, row.spanX, row.spanY)

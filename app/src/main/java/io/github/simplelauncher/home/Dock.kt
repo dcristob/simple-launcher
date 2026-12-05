@@ -71,6 +71,8 @@ fun Dock(
                         onRemove = { onRemove(item.id) },
                         modifier = itemModifier,
                     )
+                    // The dock never holds widgets.
+                    is ItemContent.Widget -> Unit
                 }
             }
         }

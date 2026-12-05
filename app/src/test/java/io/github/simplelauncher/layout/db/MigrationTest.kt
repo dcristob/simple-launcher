@@ -102,4 +102,80 @@ class MigrationTest {
         assertTrue(items.all { it.content is ItemContent.App })
         assertEquals(2, repo.pageCount.first())
     }
+
+    /** A v2 database: apps 5 and 9, folder 20 holding entries 21 and 22, its settings row, two pages. */
+    private fun createV2() {
+        helper.createDatabase(name, 2).apply {
+            execSQL(row2(5, "DESKTOP", 0, 0, 0, "APP", "a", null))
+            execSQL(row2(9, "DOCK", 0, 1, 0, "APP", "b", null))
+            execSQL(row2(20, "DESKTOP", 1, 2, 3, "FOLDER", null, null))
+            execSQL(row2(21, "FOLDER", 0, 0, 0, "APP", "c", 20))
+            execSQL(row2(22, "FOLDER", 0, 1, 0, "APP", "d", 20))
+            execSQL("INSERT INTO folders (id, name, swipeAction, swipeEntryId, coverMode) VALUES (20, 'Games', 'ACTION:LOCK_SCREEN', NULL, 1)")
+            execSQL("INSERT INTO layout_meta (id, pageCount) VALUES (0, 2)")
+            close()
+        }
+    }
+
+    private fun row2(id: Long, container: String, page: Int, x: Int, y: Int, kind: String, pkg: String?, folderId: Long?): String {
+        val app = pkg?.let { "'${key(it).flatten()}', '$it', 0" } ?: "NULL, NULL, NULL"
+        return "INSERT INTO home_items (id, container, page, x, y, spanX, spanY, kind, appKey, packageName, userSerial, folderId) " +
+            "VALUES ($id, '$container', $page, $x, $y, 1, 1, '$kind', $app, ${folderId ?: "NULL"})"
+    }
+
+    @Test
+    fun migrate2To3_keepsEverything() {
+        createV2()
+        val db = helper.runMigrationsAndValidate(name, 3, true, *ALL_MIGRATIONS)
+        val rows = db.query(
+            "SELECT id, container, page, x, y, kind, appKey, folderId, appWidgetId, widgetProvider FROM home_items ORDER BY id",
+        ).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    add(
+                        listOf(
+                            c.getLong(0), c.getString(1), c.getInt(2), c.getInt(3), c.getInt(4), c.getString(5),
+                            c.getString(6), if (c.isNull(7)) null else c.getLong(7), c.isNull(8), c.isNull(9),
+                        ),
+                    )
+                }
+            }
+        }
+        assertEquals(
+            listOf(
+                listOf(5L, "DESKTOP", 0, 0, 0, "APP", key("a").flatten(), null, true, true),
+                listOf(9L, "DOCK", 0, 1, 0, "APP", key("b").flatten(), null, true, true),
+                listOf(20L, "DESKTOP", 1, 2, 3, "FOLDER", null, null, true, true),
+                listOf(21L, "FOLDER", 0, 0, 0, "APP", key("c").flatten(), 20L, true, true),
+                listOf(22L, "FOLDER", 0, 1, 0, "APP", key("d").flatten(), 20L, true, true),
+            ),
+            rows,
+        )
+        db.query("SELECT name, swipeAction, coverMode FROM folders WHERE id = 20").use { c ->
+            c.moveToFirst()
+            assertEquals(listOf("Games", "ACTION:LOCK_SCREEN", 1), listOf(c.getString(0), c.getString(1), c.getInt(2)))
+        }
+        db.query("SELECT pageCount FROM layout_meta WHERE id = 0").use { c -> c.moveToFirst(); assertEquals(2, c.getInt(0)) }
+        db.close()
+    }
+
+    @Test
+    fun migrate1To3_productionMigrationsOpenWithRoom() = runTest {
+        createV1()
+        val repo = LayoutRepository(openWithRoom())
+        val items = repo.items.first()
+        assertEquals(listOf(5L, 9L, 12L), items.map { it.id }.sorted())
+        assertTrue(items.all { it.content is ItemContent.App })
+        assertEquals(2, repo.pageCount.first())
+    }
+
+    @Test
+    fun migrate2To3_newIdsDoNotReuseOldOnes() = runTest {
+        createV2()
+        helper.runMigrationsAndValidate(name, 3, true, *ALL_MIGRATIONS).close()
+        val repo = LayoutRepository(openWithRoom())
+        assertTrue(repo.drop(null, key("new"), DropTarget(Container.DESKTOP, 0, Cell(3, 3))))
+        val id = repo.items.first().single { it.appKey == key("new") }.id
+        assertTrue("new id $id must be > 22", id > 22)
+    }
 }

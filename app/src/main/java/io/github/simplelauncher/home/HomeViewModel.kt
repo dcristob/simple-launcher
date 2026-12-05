@@ -40,6 +40,8 @@ class HomeViewModel(private val layout: LayoutRepository, apps: StateFlow<List<A
                     is ItemContent.Folder -> content.entries.filter { it.app in known }
                         .takeIf { it.isNotEmpty() }
                         ?.let { item.copy(content = content.copy(entries = it)) }
+                    // A widget's state (bound, needs setup) is decided where it is drawn.
+                    is ItemContent.Widget -> item
                 }
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
