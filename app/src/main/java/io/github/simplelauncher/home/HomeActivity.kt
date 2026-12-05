@@ -65,6 +65,9 @@ import io.github.simplelauncher.drag.LocalDragController
 import io.github.simplelauncher.layout.Container
 import io.github.simplelauncher.drawer.DrawerScreen
 import io.github.simplelauncher.drawer.DrawerViewModel
+import androidx.lifecycle.lifecycleScope
+import io.github.simplelauncher.LauncherApplication
+import io.github.simplelauncher.widget.WidgetJanitor
 import kotlinx.coroutines.launch
 
 class HomeActivity : ComponentActivity() {
@@ -72,9 +75,35 @@ class HomeActivity : ComponentActivity() {
     private val drawerViewModel: DrawerViewModel by viewModels { DrawerViewModel.Factory }
     private val homeViewModel: HomeViewModel by viewModels { HomeViewModel.Factory }
 
+    private val container get() = (application as LauncherApplication).container
+
+    override fun onStart() {
+        super.onStart()
+        // Widgets update only while their host listens: from start to stop, as Launcher3 does.
+        runCatching { container.widgetHost.startListening() }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        runCatching { container.widgetHost.stopListening() }
+    }
+
+    /** The host ID of the widget being added, which the janitor must not free. */
+    private fun pendingWidgetId(): Int? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Frees widget IDs that nothing uses any more, whenever the stored layout's IDs change.
+        val janitor = WidgetJanitor(
+            hostIds = container.widgets::hostIds,
+            binder = container.widgets,
+            pendingId = ::pendingWidgetId,
+            layoutIds = container.layoutRepository::currentWidgetIds,
+        )
+        lifecycleScope.launch {
+            container.layoutRepository.widgetIds.collect { runCatching { janitor.sweep() } }
+        }
         setContent {
             LauncherTheme {
                 val dragController = remember { DragController() }

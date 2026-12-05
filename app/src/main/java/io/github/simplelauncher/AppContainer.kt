@@ -18,6 +18,10 @@ import io.github.simplelauncher.settings.settingsDataStore
 import io.github.simplelauncher.system.AndroidStatusBarPanels
 import io.github.simplelauncher.system.LauncherAccessibilityService
 import io.github.simplelauncher.system.SystemActions
+import io.github.simplelauncher.widget.AndroidWidgets
+import io.github.simplelauncher.widget.CellSize
+import io.github.simplelauncher.widget.LauncherWidgetHost
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -50,8 +54,19 @@ class AppContainer(context: Context) {
         settings.gestures.stateIn(appScope, SharingStarted.Eagerly, GestureBindings.DEFAULT)
     val systemActions = SystemActions({ LauncherAccessibilityService.instance }, AndroidStatusBarPanels(context))
 
+    /** The home grid's cell size in dp, set by the home screen once measured. */
+    val cellSize = MutableStateFlow<CellSize?>(null)
+    val widgetHost = LauncherWidgetHost(context)
+    val widgets = AndroidWidgets(context, widgetHost) { cellSize.value }
+
     init {
-        LayoutCleaner(appSource, layoutRepository, appScope).start()
+        LayoutCleaner(
+            appSource,
+            layoutRepository,
+            appScope,
+            widgetPresence = widgets::presence,
+            providerChanges = widgetHost.providerChanges,
+        ).start()
         appScope.launch {
             appSource.changes().collect { pkg -> if (pkg != null) iconCache.invalidate(pkg) else iconCache.clear() }
         }

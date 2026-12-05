@@ -69,6 +69,9 @@ interface LayoutDao {
     @Query("SELECT appWidgetId FROM home_items WHERE kind = 'WIDGET' AND appWidgetId IS NOT NULL")
     fun observeWidgetIds(): Flow<List<Int>>
 
+    @Query("SELECT appWidgetId FROM home_items WHERE kind = 'WIDGET' AND appWidgetId IS NOT NULL")
+    suspend fun widgetIds(): List<Int>
+
     @Query("UPDATE home_items SET x = :x WHERE id = :id")
     suspend fun setRank(id: Long, x: Int)
 }

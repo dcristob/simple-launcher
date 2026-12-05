@@ -27,6 +27,9 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
     /** Every host ID the layout uses, read from the database (never a made-up empty set). */
     val widgetIds: Flow<Set<Int>> = dao.observeWidgetIds().map { it.toSet() }
 
+    /** The host IDs stored right now. */
+    suspend fun currentWidgetIds(): Set<Int> = dao.widgetIds().toSet()
+
     /**
      * Places [widget]: at [target] (items in the way reflow; false if they can't, or if the page no
      * longer exists), or with a null [target] in the first free area of [preferredPage], then later

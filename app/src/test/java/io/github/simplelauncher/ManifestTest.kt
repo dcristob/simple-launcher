@@ -35,4 +35,16 @@ class ManifestTest {
         assertEquals(listOf("io.github.simplelauncher.system.LauncherAccessibilityService"), services.map { it.serviceInfo.name })
         assertEquals("android.permission.BIND_ACCESSIBILITY_SERVICE", services.single().serviceInfo.permission)
     }
+
+    /** Widget-only packages must be visible (Android 11+ package visibility) for the picker to list them. */
+    @Test fun widgetProvidersAreVisible() {
+        val doc = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+            .newDocumentBuilder().parse(java.io.File("src/main/AndroidManifest.xml"))
+        val queries = doc.getElementsByTagName("queries")
+        val actions = (0 until queries.length).flatMap { i ->
+            val nodes = (queries.item(i) as org.w3c.dom.Element).getElementsByTagName("action")
+            (0 until nodes.length).map { (nodes.item(it) as org.w3c.dom.Element).getAttributeNS("http://schemas.android.com/apk/res/android", "name") }
+        }
+        assertEquals(true, "android.appwidget.action.APPWIDGET_UPDATE" in actions)
+    }
 }
