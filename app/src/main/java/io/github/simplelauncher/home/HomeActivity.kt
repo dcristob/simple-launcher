@@ -48,7 +48,17 @@ import io.github.simplelauncher.drag.RemoveTarget
 import io.github.simplelauncher.folder.FolderEditDialog
 import io.github.simplelauncher.folder.FolderPanel
 import io.github.simplelauncher.layout.ItemContent
+import io.github.simplelauncher.apps.AppKey
+import io.github.simplelauncher.gestures.Gesture
+import io.github.simplelauncher.gestures.HomeTouch
+import io.github.simplelauncher.gestures.LauncherAction
+import io.github.simplelauncher.settings.SettingsActivity
+import io.github.simplelauncher.system.AccessibilityHelpDialog
 import io.github.simplelauncher.ui.LauncherTheme
+import io.github.simplelauncher.ui.LocalActionRunner
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import io.github.simplelauncher.ui.appContainer
 import io.github.simplelauncher.drag.DragController
 import io.github.simplelauncher.drag.DropResult
@@ -79,7 +89,13 @@ class HomeActivity : ComponentActivity() {
                 val labels = remember(apps) { apps.associateBy { it.key } }
                 // The open folder (not saved: rotation closes it), and the folder being edited.
                 var openFolder by remember { mutableStateOf<OpenFolder?>(null) }
-                var editingFolder by remember { mutableStateOf<Long?>(null) }
+                var editingFolder by rememberSaveable { mutableStateOf<Long?>(null) }
+                // The empty-space long-press menu (where it was pressed), and the accessibility explanation.
+                var homeMenu by remember { mutableStateOf<Offset?>(null) }
+                var showAccessibilityHelp by rememberSaveable { mutableStateOf(false) }
+                var drawerFocusSearch by remember { mutableStateOf(false) }
+                val bindings by container.gestureBindings.collectAsStateWithLifecycle()
+                val haptics = LocalHapticFeedback.current
                 // Keeps the panel's content while its exit animation runs.
                 var lastFolder by remember { mutableStateOf<OpenFolder?>(null) }
                 SideEffect { if (openFolder != null) lastFolder = openFolder }
@@ -106,6 +122,41 @@ class HomeActivity : ComponentActivity() {
                     }
                 }
                 val scope = rememberCoroutineScope()
+                val openDrawer = { focusSearch: Boolean ->
+                    drawerHiddenByDrag = false
+                    drawerFocusSearch = focusSearch
+                    drawerState = DrawerState.OPEN
+                }
+                val dispatcher = remember {
+                    ActionDispatcher(
+                        container.systemActions,
+                        object : HomeUi {
+                            override fun openDrawer(focusSearch: Boolean) = openDrawer(focusSearch)
+                            override fun goToDefaultPage() {
+                                scope.launch { pagerState.animateScrollToPage(DEFAULT_PAGE) }
+                            }
+                            override fun openSettings() {
+                                startActivity(Intent(this@HomeActivity, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                            override fun launchApp(app: AppKey) = container.appActions.launch(app, null)
+                            override fun showAccessibilityHelp() {
+                                showAccessibilityHelp = true
+                            }
+                        },
+                    )
+                }
+                val onHomeTouch = { touch: HomeTouch ->
+                    when (touch) {
+                        is HomeTouch.Fired -> dispatcher.run(bindings[touch.gesture])
+                        is HomeTouch.LongPress -> {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            homeMenu = touch.at
+                        }
+                    }
+                }
+                // A folder being edited counts only while it exists (it may vanish under the dialog).
+                val editing = editingFolder?.let { id -> items.any { it.id == id && it.content is ItemContent.Folder } } == true
+                val dialogOpen = editing || showAccessibilityHelp || homeMenu != null
                 val closeDrawer = {
                     drawerState = DrawerState.CLOSED
                     drawerViewModel.clearQuery()
@@ -119,6 +170,8 @@ class HomeActivity : ComponentActivity() {
 
                 // Home: close the drawer, or (only when already on home) go back to the first page.
                 // Read state through rememberUpdatedState: the listener outlives this composition.
+                val currentDialogOpen by rememberUpdatedState(dialogOpen)
+                val currentHomeAction by rememberUpdatedState(bindings[Gesture.HOME_PRESSED])
                 val currentDrawerOpen by rememberUpdatedState(drawerOpen)
                 val currentFolderOpen by rememberUpdatedState(openFolder != null)
                 val currentCloseDrawer by rememberUpdatedState(closeDrawer)
@@ -128,10 +181,15 @@ class HomeActivity : ComponentActivity() {
                         // onNewIntent arrives before onResume when coming back from another app.
                         val alreadyHome = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
                         dragController.cancel()
-                        when (homeIntentAction(currentDrawerOpen, currentFolderOpen, alreadyHome)) {
+                        when (homeIntentAction(currentDialogOpen, currentDrawerOpen, currentFolderOpen, alreadyHome)) {
+                            HomeAction.CLOSE_DIALOG -> {
+                                editingFolder = null
+                                showAccessibilityHelp = false
+                                homeMenu = null
+                            }
                             HomeAction.CLOSE_DRAWER -> currentCloseDrawer()
                             HomeAction.CLOSE_FOLDER -> openFolder = null
-                            HomeAction.FIRST_PAGE -> scope.launch { pagerState.animateScrollToPage(0) }
+                            HomeAction.HOME_GESTURE -> dispatcher.run(currentHomeAction)
                             HomeAction.NONE -> Unit
                         }
                     }
@@ -154,15 +212,16 @@ class HomeActivity : ComponentActivity() {
                     }
                 }
 
-                CompositionLocalProvider(LocalDragController provides dragController) {
+                CompositionLocalProvider(
+                    LocalDragController provides dragController,
+                    LocalActionRunner provides dispatcher::run,
+                ) {
                     Box(Modifier.fillMaxSize()) {
                         HomeScreen(
                             viewModel = homeViewModel,
                             pagerState = pagerState,
-                            onOpenDrawer = {
-                                drawerHiddenByDrag = false
-                                drawerState = DrawerState.OPEN
-                            },
+                            onHomeTouch = onHomeTouch,
+                            gesturesEnabled = drawerState == DrawerState.CLOSED && openFolder == null && !dialogOpen,
                             onOpenFolder = { item, anchor -> openFolder = OpenFolder(item.id, anchor) },
                             onEditFolder = { editingFolder = it.id },
                         )
@@ -212,15 +271,20 @@ class HomeActivity : ComponentActivity() {
                                     closeDrawer()
                                     Toast.makeText(this@HomeActivity, R.string.added_to_home, Toast.LENGTH_SHORT).show()
                                 },
+                                focusSearch = drawerFocusSearch,
                                 modifier = Modifier.graphicsLayer {
                                     alpha = if (drawerHiddenByDrag) 0f else 1f
                                 },
                             )
                         }
                         // Above the folder panel, so they show while dragging an app out of a folder.
+                        homeMenu?.let { at ->
+                            HomeMenu(at, onDismiss = { homeMenu = null }, onSettings = { dispatcher.run(LauncherAction.OpenSettings) })
+                        }
                         RemoveTarget(Modifier.align(Alignment.TopCenter))
                         DragOverlay()
                     }
+                    if (showAccessibilityHelp) AccessibilityHelpDialog(onDismiss = { showAccessibilityHelp = false })
                     editingFolder?.let { id ->
                         val folder = items.firstOrNull { it.id == id }?.content as? ItemContent.Folder
                         if (folder != null) {
@@ -244,6 +308,9 @@ class HomeActivity : ComponentActivity() {
 enum class DrawerState { CLOSED, OPEN, DRAGGING_OUT }
 
 private const val FOLDER_ANIM_MS = 150
+
+/** The page "Go to default page" goes to; configurable in M6. */
+private const val DEFAULT_PAGE = 0
 
 /** The open folder: which one, the icon it opened from, and whether a drag-out has hidden it. */
 data class OpenFolder(val folderId: Long, val anchor: Rect, val hiddenByDrag: Boolean = false)

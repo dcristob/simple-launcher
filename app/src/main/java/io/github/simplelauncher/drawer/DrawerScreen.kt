@@ -61,6 +61,7 @@ fun DrawerScreen(
     onDragOut: () -> Unit,
     onAddToHome: (AppKey) -> Unit,
     modifier: Modifier = Modifier,
+    focusSearch: Boolean = false,
 ) {
     val container = (LocalContext.current.applicationContext as LauncherApplication).container
     val query by viewModel.query.collectAsStateWithLifecycle()
@@ -104,9 +105,12 @@ fun DrawerScreen(
         }
     }
 
+    // Nova: opening the drawer doesn't pop the keyboard; the "Search apps" action does.
     LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-        keyboard?.show()
+        if (focusSearch) {
+            focusRequester.requestFocus()
+            keyboard?.show()
+        }
     }
 
     Column(

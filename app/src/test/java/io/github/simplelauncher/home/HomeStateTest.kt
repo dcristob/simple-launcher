@@ -6,22 +6,28 @@ import org.junit.Test
 class HomeStateTest {
 
     @Test fun homeWithDrawerOpenClosesDrawer() =
-        assertEquals(HomeAction.CLOSE_DRAWER, homeIntentAction(drawerOpen = true, folderOpen = false, alreadyHome = true))
+        assertEquals(HomeAction.CLOSE_DRAWER, homeIntentAction(dialogOpen = false, drawerOpen = true, folderOpen = false, alreadyHome = true))
 
-    @Test fun homeWhileOnHomeGoesToFirstPage() =
-        assertEquals(HomeAction.FIRST_PAGE, homeIntentAction(drawerOpen = false, folderOpen = false, alreadyHome = true))
+    @Test fun homeWhileOnHomeRunsHomeGesture() =
+        assertEquals(HomeAction.HOME_GESTURE, homeIntentAction(dialogOpen = false, drawerOpen = false, folderOpen = false, alreadyHome = true))
+
+    @Test fun homeWithDialogOpenClosesDialog() =
+        assertEquals(HomeAction.CLOSE_DIALOG, homeIntentAction(dialogOpen = true, drawerOpen = true, folderOpen = true, alreadyHome = true))
+
+    @Test fun homeFromAnotherAppClosesDialog() =
+        assertEquals(HomeAction.CLOSE_DIALOG, homeIntentAction(dialogOpen = true, drawerOpen = false, folderOpen = false, alreadyHome = false))
 
     @Test fun homeFromAnotherAppKeepsPage() =
-        assertEquals(HomeAction.NONE, homeIntentAction(drawerOpen = false, folderOpen = false, alreadyHome = false))
+        assertEquals(HomeAction.NONE, homeIntentAction(dialogOpen = false, drawerOpen = false, folderOpen = false, alreadyHome = false))
 
     @Test fun homeWithFolderOpenClosesFolder() =
-        assertEquals(HomeAction.CLOSE_FOLDER, homeIntentAction(drawerOpen = false, folderOpen = true, alreadyHome = true))
+        assertEquals(HomeAction.CLOSE_FOLDER, homeIntentAction(dialogOpen = false, drawerOpen = false, folderOpen = true, alreadyHome = true))
 
     @Test fun homeFromAnotherAppClosesFolder() =
-        assertEquals(HomeAction.CLOSE_FOLDER, homeIntentAction(drawerOpen = false, folderOpen = true, alreadyHome = false))
+        assertEquals(HomeAction.CLOSE_FOLDER, homeIntentAction(dialogOpen = false, drawerOpen = false, folderOpen = true, alreadyHome = false))
 
     @Test fun homeWithDrawerAndFolderClosesDrawer() =
-        assertEquals(HomeAction.CLOSE_DRAWER, homeIntentAction(drawerOpen = true, folderOpen = true, alreadyHome = true))
+        assertEquals(HomeAction.CLOSE_DRAWER, homeIntentAction(dialogOpen = false, drawerOpen = true, folderOpen = true, alreadyHome = true))
 
     @Test fun holdOnlyForDropOntoNewPage() {
         val hold = PageHold()

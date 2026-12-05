@@ -1,8 +1,5 @@
 package io.github.simplelauncher.home
 
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -18,9 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,28 +31,30 @@ import io.github.simplelauncher.drag.LocalDragController
 import io.github.simplelauncher.layout.Container
 import io.github.simplelauncher.layout.HomeItem
 import io.github.simplelauncher.layout.LayoutConfig
+import io.github.simplelauncher.gestures.HomeTouch
 import io.github.simplelauncher.ui.appContainer
+import io.github.simplelauncher.ui.homeGestures
 import kotlinx.coroutines.delay
 
-/** Minimum upward fling velocity (px/s) that opens the drawer even on a short swipe. */
-private const val FLING_VELOCITY = 1000f
 private const val EDGE_POLL_MS = 100L
 private val EDGE_ZONE = 32.dp
 private const val KEEP_PAGES_COMPOSED = 16
 
 /**
  * The home screen: swipeable pages of icons, page dots and the dock. While dragging, an extra empty
- * page on the right accepts drops onto a new page. A swipe up opens the drawer.
+ * page on the right accepts drops onto a new page. Global gestures (swipes, double tap, pinch…) and a
+ * long press on empty space go to [onHomeTouch] while [gesturesEnabled].
  */
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
     pagerState: PagerState,
-    onOpenDrawer: () -> Unit,
+    onHomeTouch: (HomeTouch) -> Unit,
     modifier: Modifier = Modifier,
     onOpenFolder: (HomeItem, Rect) -> Unit = { _, _ -> },
     onEditFolder: (HomeItem) -> Unit = {},
     config: LayoutConfig = LayoutConfig(),
+    gesturesEnabled: Boolean = true,
 ) {
     val drag = LocalDragController.current
     val items by viewModel.items.collectAsStateWithLifecycle()
@@ -70,10 +67,8 @@ fun HomeScreen(
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val density = LocalDensity.current
-        val threshold = with(density) { maxHeight.toPx() } / 6f
         val screenWidth = with(density) { maxWidth.toPx() }
         val edgePx = with(density) { EDGE_ZONE.toPx() }
-        var dragged by remember { mutableFloatStateOf(0f) }
 
         // Flip pages while an icon is held at a screen edge.
         LaunchedEffect(drag.isDragging) {
@@ -92,16 +87,7 @@ fun HomeScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .draggable(
-                    orientation = Orientation.Vertical,
-                    enabled = !drag.isDragging,
-                    state = rememberDraggableState { delta -> dragged += delta },
-                    onDragStarted = { dragged = 0f },
-                    onDragStopped = { velocity ->
-                        if (dragged < -threshold || velocity < -FLING_VELOCITY) onOpenDrawer()
-                        dragged = 0f
-                    },
-                )
+                .homeGestures(enabled = gesturesEnabled && !drag.isDragging, onTouch = onHomeTouch)
                 .statusBarsPadding()
                 .navigationBarsPadding(),
         ) {
