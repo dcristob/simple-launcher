@@ -26,7 +26,9 @@ private val DOUBLE_TAP_SLOP = 100.dp
  * pager and dock. Each event is read twice: at the Initial pass, where a claimed two-finger gesture
  * consumes it before the pager and icons see it; and at the Final pass, after the children, where the
  * classifier learns what they consumed. While [enabled] is false nothing is tracked, and turning it
- * back on starts fresh (no half-remembered double tap).
+ * back on starts fresh (no half-remembered double tap) from the next touch. The pointer node stays in
+ * place either way: removing it mid-touch would cancel the children's gestures too (an icon drag
+ * disables the gestures as it starts).
  */
 fun Modifier.homeGestures(
     enabled: Boolean,
@@ -35,8 +37,8 @@ fun Modifier.homeGestures(
 ): Modifier = composed {
     val callback by rememberUpdatedState(onTouch)
     val isBlocked by rememberUpdatedState(blocked)
+    val isEnabled by rememberUpdatedState(enabled)
     val tapSlop = with(LocalDensity.current) { DOUBLE_TAP_SLOP.toPx() }
-    if (!enabled) return@composed this
     pointerInput(tapSlop) {
         val classifier = GestureClassifier(
             GestureThresholds(
@@ -53,6 +55,8 @@ fun Modifier.homeGestures(
         // Set by a single-finger down; cleared once the long-press timeout has been reported or can't apply.
         var longPressDeadline: Long? = null
         var lastUptime = 0L
+        // Set while disabled, and until every finger is up after that: never classify half a touch.
+        var idle = false
         awaitPointerEventScope {
             while (true) {
                 val deadline = longPressDeadline
@@ -63,8 +67,24 @@ fun Modifier.homeGestures(
                 }
                 if (initial == null) {
                     longPressDeadline = null
-                    classifier.onLongPressTimeout()?.let(callback)
+                    if (isEnabled) classifier.onLongPressTimeout()?.let(callback)
                     continue
+                }
+                if (!isEnabled || idle) {
+                    if (!idle) {
+                        classifier.reset()
+                        fingers = 0
+                        longPressDeadline = null
+                        idle = true
+                    }
+                    // Back to work only on a touch that starts now, never in the middle of one.
+                    val pressedNow = initial.changes.filter { it.pressed }
+                    val freshTouch = pressedNow.isNotEmpty() && pressedNow.all { it.changedToDown() }
+                    if (!isEnabled || !freshTouch) {
+                        awaitPointerEvent(PointerEventPass.Final)
+                        continue
+                    }
+                    idle = false
                 }
                 if (classifier.claimsMultiTouch) initial.changes.forEach { it.consume() }
                 val event = awaitPointerEvent(PointerEventPass.Final)
