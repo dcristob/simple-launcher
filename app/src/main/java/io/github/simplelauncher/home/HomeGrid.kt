@@ -1,0 +1,60 @@
+package io.github.simplelauncher.home
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import io.github.simplelauncher.apps.AppInfo
+import io.github.simplelauncher.apps.AppKey
+import io.github.simplelauncher.drag.DragSource
+import io.github.simplelauncher.drag.GridZone
+import io.github.simplelauncher.drag.LocalDragController
+import io.github.simplelauncher.layout.HomeItem
+import io.github.simplelauncher.layout.LayoutConfig
+
+/** One home page: a columns × rows grid of equal cells. Registers itself as a drop zone. */
+@Composable
+fun HomeGrid(
+    page: Int,
+    items: List<HomeItem>,
+    labels: Map<AppKey, AppInfo>,
+    config: LayoutConfig,
+    onRemove: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val drag = LocalDragController.current
+    val zoneKey = "page-$page"
+    DisposableEffect(zoneKey) { onDispose { drag.unregister(zoneKey) } }
+
+    BoxWithConstraints(
+        modifier
+            .fillMaxSize()
+            .onGloballyPositioned {
+                drag.register(zoneKey, GridZone(it.boundsInWindow(), page, config.columns, config.rows))
+            },
+    ) {
+        val cellW = maxWidth / config.columns
+        val cellH = maxHeight / config.rows
+        items.forEach { item ->
+            key(item.id) {
+                HomeIcon(
+                    item = item,
+                    info = labels[item.app],
+                    source = DragSource.HOME,
+                    showLabel = true,
+                    onRemove = { onRemove(item.id) },
+                    modifier = Modifier
+                        .offset(x = cellW * item.x, y = cellH * item.y)
+                        .size(cellW * item.spanX, cellH * item.spanY),
+                )
+            }
+        }
+    }
+}

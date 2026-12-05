@@ -1,0 +1,89 @@
+package io.github.simplelauncher.home
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.simplelauncher.apps.AppInfo
+import io.github.simplelauncher.drag.DragSource
+import io.github.simplelauncher.drag.DragSubject
+import io.github.simplelauncher.drag.DropResult
+import io.github.simplelauncher.layout.Cell
+import io.github.simplelauncher.layout.Container
+import io.github.simplelauncher.layout.DropTarget
+import io.github.simplelauncher.layout.LayoutRepository
+import io.github.simplelauncher.layout.db.LauncherDatabase
+import io.github.simplelauncher.layout.inMemoryDb
+import io.github.simplelauncher.layout.key
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35])
+class HomeViewModelTest {
+
+    private lateinit var db: LauncherDatabase
+    private lateinit var repo: LayoutRepository
+    private val apps = MutableStateFlow(listOf(AppInfo(key("com.x"), "X")))
+
+    @Before fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        db = inMemoryDb()
+        repo = LayoutRepository(db)
+    }
+
+    @After fun tearDown() {
+        db.close()
+        Dispatchers.resetMain()
+    }
+
+    private fun desk(x: Int, y: Int) = DropTarget(Container.DESKTOP, 0, Cell(x, y))
+
+    @Test
+    fun itemsHideUnresolvableAppsButKeepThem() = runTest {
+        repo.drop(null, key("com.x"), desk(0, 0))
+        repo.drop(null, key("com.gone"), desk(1, 0))
+        val vm = HomeViewModel(repo, apps)
+        assertEquals(listOf("com.x"), vm.items.first { it.isNotEmpty() }.map { it.app.packageName })
+        assertEquals(2, repo.items.first().size)
+    }
+
+    @Test
+    fun onDrop_removeResultDeletesItem() = runTest {
+        repo.drop(null, key("com.x"), desk(0, 0))
+        val id = repo.items.first().single().id
+        val vm = HomeViewModel(repo, apps)
+        vm.applyDrop(DragSubject(key("com.x"), id, DragSource.HOME), DropResult.Remove) {}
+        assertEquals(0, repo.items.first().size)
+    }
+
+    @Test
+    fun onDrop_rejectCallsOnRejected() = runTest {
+        for (y in 0 until 6) for (x in 0 until 5) repo.drop(null, key("f$x$y"), desk(x, y))
+        val before = repo.items.first()
+        val vm = HomeViewModel(repo, apps)
+        var rejected = 0
+        vm.applyDrop(DragSubject(key("com.x"), null, DragSource.DRAWER), DropResult.OnCell(desk(2, 2))) { rejected++ }
+        assertEquals(1, rejected)
+        assertEquals(before, repo.items.first())
+    }
+
+    @Test
+    fun addToHome_usesGivenPage() = runTest {
+        repo.drop(null, key("com.y"), DropTarget(Container.DESKTOP, 1, Cell(0, 0)))
+        val vm = HomeViewModel(repo, apps)
+        vm.applyAddToHome(key("com.x"), page = 1)
+        val x = repo.items.first().single { it.app == key("com.x") }
+        assertEquals(1 to Cell(1, 0), x.page to Cell(x.x, x.y))
+    }
+}

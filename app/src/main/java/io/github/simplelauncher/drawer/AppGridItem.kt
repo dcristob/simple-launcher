@@ -14,10 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -31,6 +29,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.simplelauncher.apps.AppInfo
 import io.github.simplelauncher.icons.IconCache
+import io.github.simplelauncher.icons.rememberAppIcon
+import io.github.simplelauncher.ui.AppMenu
 import io.github.simplelauncher.launch.AppActions
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -42,10 +42,7 @@ fun AppGridItem(
     onLaunched: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val iconVersion by iconCache.version.collectAsState()
-    val icon by produceState(iconCache.peek(app.key), app.key, iconVersion) {
-        iconCache.get(app.key)?.let { value = it }
-    }
+    val icon by rememberAppIcon(app.key, iconCache)
     var bounds by remember { mutableStateOf<Rect?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
@@ -88,12 +85,12 @@ fun AppGridItem(
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
-        AppContextMenu(
-            app = app,
+        AppMenu(
+            app = app.key,
             actions = actions,
             expanded = menuOpen,
             onDismiss = { menuOpen = false },
-            onActionDone = onLaunched,
+            onShortcutLaunched = onLaunched,
         )
     }
 }

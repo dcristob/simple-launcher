@@ -2,6 +2,7 @@ package io.github.simplelauncher.home
 
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -15,44 +16,68 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.util.Consumer
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.simplelauncher.R
+import io.github.simplelauncher.drag.DragController
+import io.github.simplelauncher.drag.LocalDragController
 import io.github.simplelauncher.drawer.DrawerScreen
 import io.github.simplelauncher.drawer.DrawerViewModel
+import kotlinx.coroutines.launch
 
 class HomeActivity : ComponentActivity() {
 
     private val drawerViewModel: DrawerViewModel by viewModels { DrawerViewModel.Factory }
+    private val homeViewModel: HomeViewModel by viewModels { HomeViewModel.Factory }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
             LauncherTheme {
+                val dragController = remember { DragController() }
+                SideEffect {
+                    dragController.onDrop = { subject, result ->
+                        homeViewModel.onDrop(subject, result) {
+                            Toast.makeText(this, R.string.drop_no_room, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
                 var drawerOpen by rememberSaveable { mutableStateOf(false) }
+                val pageCount by homeViewModel.pageCount.collectAsStateWithLifecycle()
+                val pagerState = rememberPagerState { pageCount + if (dragController.isDragging) 1 else 0 }
+                val scope = rememberCoroutineScope()
                 val closeDrawer = {
                     drawerOpen = false
                     drawerViewModel.clearQuery()
                 }
 
-                // Pressing Home while already home closes the drawer (later: a configurable gesture).
+                // Home while home: close the drawer, or go back to the first page.
                 DisposableEffect(Unit) {
                     val listener = Consumer<Intent> { intent ->
-                        if (intent.hasCategory(Intent.CATEGORY_HOME)) closeDrawer()
+                        if (!intent.hasCategory(Intent.CATEGORY_HOME)) return@Consumer
+                        dragController.cancel()
+                        if (drawerOpen) closeDrawer() else scope.launch { pagerState.animateScrollToPage(0) }
                     }
                     addOnNewIntentListener(listener)
                     onDispose { removeOnNewIntentListener(listener) }
@@ -71,14 +96,20 @@ class HomeActivity : ComponentActivity() {
                     }
                 }
 
-                Box(Modifier.fillMaxSize()) {
-                    HomeScreen(onOpenDrawer = { drawerOpen = true })
-                    AnimatedVisibility(
-                        visible = drawerOpen,
-                        enter = slideInVertically { it } + fadeIn(),
-                        exit = slideOutVertically { it } + fadeOut(),
-                    ) {
-                        DrawerScreen(viewModel = drawerViewModel, onClose = closeDrawer)
+                CompositionLocalProvider(LocalDragController provides dragController) {
+                    Box(Modifier.fillMaxSize()) {
+                        HomeScreen(
+                            viewModel = homeViewModel,
+                            pagerState = pagerState,
+                            onOpenDrawer = { drawerOpen = true },
+                        )
+                        AnimatedVisibility(
+                            visible = drawerOpen,
+                            enter = slideInVertically { it } + fadeIn(),
+                            exit = slideOutVertically { it } + fadeOut(),
+                        ) {
+                            DrawerScreen(viewModel = drawerViewModel, onClose = closeDrawer)
+                        }
                     }
                 }
             }

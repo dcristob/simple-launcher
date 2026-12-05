@@ -1,54 +1,56 @@
-package io.github.simplelauncher.drawer
+package io.github.simplelauncher.ui
 
+import android.content.pm.ShortcutInfo
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.core.graphics.drawable.toBitmap
-import android.content.pm.ShortcutInfo
+import io.github.simplelauncher.R
+import io.github.simplelauncher.apps.AppKey
+import io.github.simplelauncher.launch.AppActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import io.github.simplelauncher.R
-import io.github.simplelauncher.apps.AppInfo
-import io.github.simplelauncher.launch.AppActions
 
-/** Long-press menu: the app's own shortcuts, then App info and (when possible) Uninstall. */
+/**
+ * Long-press menu for an app: its own shortcuts, then [extraItems] (e.g. "Add to home screen",
+ * "Remove"), then App info and Uninstall when possible.
+ */
 @Composable
-fun AppContextMenu(
-    app: AppInfo,
+fun AppMenu(
+    app: AppKey,
     actions: AppActions,
     expanded: Boolean,
     onDismiss: () -> Unit,
-    onActionDone: () -> Unit,
+    onShortcutLaunched: () -> Unit = {},
+    extraItems: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit = {},
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         // Shortcut and package queries are binder calls: load them off the main thread.
-        val details by produceState<MenuDetails?>(null, app.key) {
+        val details by produceState<MenuDetails?>(null, app) {
             value = withContext(Dispatchers.IO) {
                 MenuDetails(
-                    shortcuts = actions.shortcuts(app.key).map { s ->
-                        s to actions.shortcutIcon(s)?.toBitmap()?.asImageBitmap()
-                    },
-                    canUninstall = actions.canUninstall(app.key),
+                    shortcuts = actions.shortcuts(app).map { s -> s to actions.shortcutIcon(s)?.toBitmap()?.asImageBitmap() },
+                    canUninstall = actions.canUninstall(app),
                 )
             }
         }
         val shortcuts = details?.shortcuts.orEmpty()
-        val canUninstall = details?.canUninstall == true
 
         shortcuts.forEach { (shortcut, icon) ->
             DropdownMenuItem(
@@ -57,27 +59,29 @@ fun AppContextMenu(
                 onClick = {
                     onDismiss()
                     actions.startShortcut(shortcut)
-                    onActionDone()
+                    onShortcutLaunched()
                 },
             )
         }
         if (shortcuts.isNotEmpty()) HorizontalDivider()
+
+        extraItems(onDismiss)
 
         DropdownMenuItem(
             text = { Text(stringResource(R.string.menu_app_info)) },
             leadingIcon = { Icon(Icons.Outlined.Info, contentDescription = null) },
             onClick = {
                 onDismiss()
-                actions.openAppInfo(app.key)
+                actions.openAppInfo(app)
             },
         )
-        if (canUninstall) {
+        if (details?.canUninstall == true) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.menu_uninstall)) },
                 leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
                 onClick = {
                     onDismiss()
-                    actions.uninstall(app.key)
+                    actions.uninstall(app)
                 },
             )
         }

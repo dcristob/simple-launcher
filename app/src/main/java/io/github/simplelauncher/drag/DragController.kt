@@ -72,6 +72,14 @@ class DragController(private val now: () -> Long = System::currentTimeMillis) {
         return s to result
     }
 
+    /** Called by [finish] with the outcome of a completed drag. Set by the host activity. */
+    var onDrop: ((DragSubject, DropResult) -> Unit)? = null
+
+    /** Ends the drag and hands the result to [onDrop]. */
+    fun finish() {
+        end()?.let { (subject, result) -> onDrop?.invoke(subject, result) }
+    }
+
     fun cancel() {
         subject = null
         edgeEnteredAt = null
