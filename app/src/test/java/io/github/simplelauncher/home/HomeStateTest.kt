@@ -6,13 +6,22 @@ import org.junit.Test
 class HomeStateTest {
 
     @Test fun homeWithDrawerOpenClosesDrawer() =
-        assertEquals(HomeAction.CLOSE_DRAWER, homeIntentAction(drawerOpen = true, alreadyHome = true))
+        assertEquals(HomeAction.CLOSE_DRAWER, homeIntentAction(drawerOpen = true, folderOpen = false, alreadyHome = true))
 
     @Test fun homeWhileOnHomeGoesToFirstPage() =
-        assertEquals(HomeAction.FIRST_PAGE, homeIntentAction(drawerOpen = false, alreadyHome = true))
+        assertEquals(HomeAction.FIRST_PAGE, homeIntentAction(drawerOpen = false, folderOpen = false, alreadyHome = true))
 
     @Test fun homeFromAnotherAppKeepsPage() =
-        assertEquals(HomeAction.NONE, homeIntentAction(drawerOpen = false, alreadyHome = false))
+        assertEquals(HomeAction.NONE, homeIntentAction(drawerOpen = false, folderOpen = false, alreadyHome = false))
+
+    @Test fun homeWithFolderOpenClosesFolder() =
+        assertEquals(HomeAction.CLOSE_FOLDER, homeIntentAction(drawerOpen = false, folderOpen = true, alreadyHome = true))
+
+    @Test fun homeFromAnotherAppClosesFolder() =
+        assertEquals(HomeAction.CLOSE_FOLDER, homeIntentAction(drawerOpen = false, folderOpen = true, alreadyHome = false))
+
+    @Test fun homeWithDrawerAndFolderClosesDrawer() =
+        assertEquals(HomeAction.CLOSE_DRAWER, homeIntentAction(drawerOpen = true, folderOpen = true, alreadyHome = true))
 
     @Test fun holdOnlyForDropOntoNewPage() {
         val hold = PageHold()

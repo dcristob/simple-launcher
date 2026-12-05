@@ -32,9 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.simplelauncher.R
-import io.github.simplelauncher.drag.DragOverlay
 import io.github.simplelauncher.drag.LocalDragController
-import io.github.simplelauncher.drag.RemoveTarget
 import io.github.simplelauncher.layout.Container
 import io.github.simplelauncher.layout.HomeItem
 import io.github.simplelauncher.layout.LayoutConfig
@@ -150,7 +148,5 @@ fun HomeScreen(
             )
         }
 
-        RemoveTarget(Modifier.align(Alignment.TopCenter))
-        Box(Modifier.fillMaxSize()) { DragOverlay() }
     }
 }
