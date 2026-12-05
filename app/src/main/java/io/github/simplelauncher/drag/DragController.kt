@@ -65,6 +65,9 @@ class DragController(private val now: () -> Long = System::currentTimeMillis) {
         zones[key] = zone
     }
 
+    /** The zone registered under [key], if any. */
+    fun zone(key: String): DropZone? = zones[key]
+
     fun unregister(key: String) {
         zones.remove(key)
     }

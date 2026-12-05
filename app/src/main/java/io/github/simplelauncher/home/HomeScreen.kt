@@ -37,6 +37,7 @@ import io.github.simplelauncher.drag.LocalDragController
 import io.github.simplelauncher.layout.Container
 import io.github.simplelauncher.layout.HomeItem
 import io.github.simplelauncher.layout.LayoutConfig
+import io.github.simplelauncher.ui.LocalAppearance
 import io.github.simplelauncher.gestures.HomeTouch
 import io.github.simplelauncher.ui.appContainer
 import io.github.simplelauncher.ui.homeGestures
@@ -59,7 +60,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onOpenFolder: (HomeItem, Rect) -> Unit = { _, _ -> },
     onEditFolder: (HomeItem) -> Unit = {},
-    config: LayoutConfig = LayoutConfig(),
+    config: LayoutConfig,
     gesturesEnabled: Boolean = true,
     onWidgetSetUp: (HomeItem) -> Unit = {},
     onWidgetLongPress: (HomeItem) -> Unit = {},
@@ -137,11 +138,10 @@ fun HomeScreen(
             Dock(
                 items = items.filter { it.container == Container.DOCK },
                 labels = labels,
-                slots = config.dockSlots,
+                style = LocalAppearance.current.dock,
                 onRemove = viewModel::remove,
                 onOpenFolder = onOpenFolder,
                 onEditFolder = onEditFolder,
-                modifier = Modifier.padding(horizontal = 8.dp),
             )
         }
         }

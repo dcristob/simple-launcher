@@ -69,6 +69,9 @@ class AppContainer(context: Context) {
         settings.appearance.map { it.layout }.stateIn(appScope, SharingStarted.Eagerly, null)
     val layoutRepository = LayoutRepository(database, layoutConfig)
 
+    /** True once the settings have been read (home waits for it, so it never shows the default grid first). */
+    val settingsLoaded: StateFlow<Boolean> = layoutConfig.map { it != null }.stateIn(appScope, SharingStarted.Eagerly, false)
+
     /** Grid and dock size changes: they move items, so they go through here, one at a time. */
     val layoutSettings = LayoutSettingsWriter(layoutRepository, settings) { appearance.value.general.defaultPage }
     val gestureBindings: StateFlow<GestureBindings> =

@@ -74,7 +74,7 @@ import io.github.simplelauncher.widget.WidgetViewCache
 import androidx.activity.result.contract.ActivityResultContracts
 import io.github.simplelauncher.layout.GridLogic
 import io.github.simplelauncher.layout.HomeItem
-import io.github.simplelauncher.layout.LayoutConfig
+import kotlinx.coroutines.flow.first
 import io.github.simplelauncher.layout.DropPlan
 import io.github.simplelauncher.layout.Span
 import io.github.simplelauncher.layout.span
@@ -189,338 +189,352 @@ class HomeActivity : ComponentActivity() {
         }
         setContent {
             LauncherTheme {
-                val dragController = remember { DragController() }
-                val widgetViews = remember { WidgetViewCache(this@HomeActivity, container.widgetHost) }
-                DisposableEffect(widgetViews) { onDispose { widgetViews.clear() } }
+                // Nothing until the settings are read, so the first frame never shows the default grid.
+                val settingsLoaded by container.settingsLoaded.collectAsStateWithLifecycle()
+                SettingsGate(settingsLoaded) {
+                    val dragController = remember { DragController() }
+                    val widgetViews = remember { WidgetViewCache(this@HomeActivity, container.widgetHost) }
+                    DisposableEffect(widgetViews) { onDispose { widgetViews.clear() } }
 
-                // DRAGGING_OUT is never restored: a drag can't survive recreation.
-                var drawerState by rememberSaveable(stateSaver = DrawerStateSaver) { mutableStateOf(DrawerState.CLOSED) }
-                val drawerOpen = drawerState == DrawerState.OPEN
-                val container = appContainer()
-                val items by homeViewModel.items.collectAsStateWithLifecycle()
-                val apps by container.appRepository.apps.collectAsStateWithLifecycle()
-                val labels = remember(apps) { apps.associateBy { it.key } }
-                // The open folder (not saved: rotation closes it), and the folder being edited.
-                var openFolder by remember { mutableStateOf<OpenFolder?>(null) }
-                var editingFolder by rememberSaveable { mutableStateOf<Long?>(null) }
-                // The empty-space long-press menu (where it was pressed), and the accessibility explanation.
-                var homeMenu by remember { mutableStateOf<Offset?>(null) }
-                // The widget picker; hidden (still composed) while a widget dragged out of it is held.
-                var pickerOpen by rememberSaveable { mutableStateOf(false) }
-                // The widget whose resize frame is showing, and how many resizes were rejected (snaps it back).
-                var resizingWidget by remember { mutableStateOf<Long?>(null) }
-                var resizeRejections by remember { mutableIntStateOf(0) }
-                var homePresses by remember { mutableIntStateOf(0) }
-                var pickerHiddenByDrag by remember { mutableStateOf(false) }
-                var pickerDragged by remember { mutableStateOf<PickerWidget?>(null) }
-                val cellSize by container.cellSize.collectAsStateWithLifecycle()
-                val pickerGroups by produceState<List<WidgetGroup>?>(null, pickerOpen, cellSize) {
-                    val cell = cellSize
-                    if (!pickerOpen || cell == null) {
-                        value = null
-                        return@produceState
-                    }
-                    val appList = container.appRepository.apps.value
-                    value = withContext(Dispatchers.IO) {
-                        runCatching {
-                            WidgetCatalog.groups(
-                                specs = container.widgets.specs(),
-                                appLabel = { pkg, user -> appList.firstOrNull { it.key.packageName == pkg && it.key.userSerial == user }?.label },
-                                cell = cell,
-                                columns = LAYOUT.columns,
-                                rows = LAYOUT.rows,
-                            )
-                        }.getOrDefault(emptyList())
-                    }
-                }
-                SideEffect {
-                    homeViewModel.onPickerDrop = { target ->
-                        val w = pickerDragged
-                        val span = w?.spans?.default
-                        when {
-                            w == null || span == null -> Unit
-                            GridLogic.planDrop(items, null, target, LAYOUT, span = span) == DropPlan.Reject ->
-                                Toast.makeText(this@HomeActivity, R.string.drop_no_room, Toast.LENGTH_SHORT).show()
-                            else -> addWidget(w.spec, span, AddTarget.Drop(target))
+                    // DRAGGING_OUT is never restored: a drag can't survive recreation.
+                    var drawerState by rememberSaveable(stateSaver = DrawerStateSaver) { mutableStateOf(DrawerState.CLOSED) }
+                    val drawerOpen = drawerState == DrawerState.OPEN
+                    val container = appContainer()
+                    val appearance by container.appearance.collectAsStateWithLifecycle()
+                    val homeLayout = appearance.layout
+                    val items by homeViewModel.items.collectAsStateWithLifecycle()
+                    val apps by container.appRepository.apps.collectAsStateWithLifecycle()
+                    val labels = remember(apps) { apps.associateBy { it.key } }
+                    // The open folder (not saved: rotation closes it), and the folder being edited.
+                    var openFolder by remember { mutableStateOf<OpenFolder?>(null) }
+                    var editingFolder by rememberSaveable { mutableStateOf<Long?>(null) }
+                    // The empty-space long-press menu (where it was pressed), and the accessibility explanation.
+                    var homeMenu by remember { mutableStateOf<Offset?>(null) }
+                    // The widget picker; hidden (still composed) while a widget dragged out of it is held.
+                    var pickerOpen by rememberSaveable { mutableStateOf(false) }
+                    // The widget whose resize frame is showing, and how many resizes were rejected (snaps it back).
+                    var resizingWidget by remember { mutableStateOf<Long?>(null) }
+                    var resizeRejections by remember { mutableIntStateOf(0) }
+                    var homePresses by remember { mutableIntStateOf(0) }
+                    var pickerHiddenByDrag by remember { mutableStateOf(false) }
+                    var pickerDragged by remember { mutableStateOf<PickerWidget?>(null) }
+                    val cellSize by container.cellSize.collectAsStateWithLifecycle()
+                    val pickerGroups by produceState<List<WidgetGroup>?>(null, pickerOpen, cellSize) {
+                        val cell = cellSize
+                        if (!pickerOpen || cell == null) {
+                            value = null
+                            return@produceState
                         }
-                    }
-                }
-                var showAccessibilityHelp by rememberSaveable { mutableStateOf(false) }
-                var drawerFocusSearch by remember { mutableStateOf(false) }
-                val bindings by container.gestureBindings.collectAsStateWithLifecycle()
-                val appearance by container.appearance.collectAsStateWithLifecycle()
-                val haptics = LocalHapticFeedback.current
-                // Keeps the panel's content while its exit animation runs.
-                var lastFolder by remember { mutableStateOf<OpenFolder?>(null) }
-                SideEffect { if (openFolder != null) lastFolder = openFolder }
-                // A folder that vanished (uninstalled apps, removed) closes; not mid-drag, though.
-                LaunchedEffect(items, openFolder) {
-                    val open = openFolder ?: return@LaunchedEffect
-                    if (!open.hiddenByDrag && items.none { it.id == open.folderId && it.content is ItemContent.Folder }) openFolder = null
-                }
-                val pageCount by homeViewModel.pageCount.collectAsStateWithLifecycle()
-                val pageHold = remember { PageHold() }
-                LaunchedEffect(pageCount) { pageHold.onStoredPagesChanged(pageCount) }
-                val pagerState = rememberPagerState { pagerPageCount(pageCount, dragController.isDragging, pageHold.pages) }
-                LaunchedEffect(pagerState) { snapshotFlow { pagerState.currentPage }.collect { resizingWidget = null } }
-                // Set when a drag leaves the drawer, so the drawer stays invisible while it closes.
-                var drawerHiddenByDrag by remember { mutableStateOf(false) }
-                SideEffect {
-                    dragController.onDrop = { subject, result ->
-                        if (result is DropResult.OnCell && result.target.container == Container.DESKTOP) {
-                            pageHold.onDrop(result.target.page, pageCount)
-                        }
-                        homeViewModel.onDrop(subject, result) {
-                            pageHold.onRejected()
-                            Toast.makeText(this@HomeActivity, R.string.drop_no_room, Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
-                val scope = rememberCoroutineScope()
-                val openDrawer = { focusSearch: Boolean ->
-                    drawerHiddenByDrag = false
-                    drawerFocusSearch = focusSearch
-                    drawerState = DrawerState.OPEN
-                }
-                val dispatcher = remember {
-                    ActionDispatcher(
-                        container.systemActions,
-                        object : HomeUi {
-                            override fun openDrawer(focusSearch: Boolean) = openDrawer(focusSearch)
-                            override fun goToDefaultPage() {
-                                scope.launch { pagerState.animateScrollToPage(DEFAULT_PAGE) }
-                            }
-                            override fun openSettings() {
-                                startActivity(Intent(this@HomeActivity, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                            }
-                            override fun launchApp(app: AppKey) = container.appActions.launch(app, null)
-                            override fun showAccessibilityHelp() {
-                                showAccessibilityHelp = true
-                            }
-                        },
-                    )
-                }
-                val onHomeTouch = { touch: HomeTouch ->
-                    when (touch) {
-                        is HomeTouch.Fired -> dispatcher.run(bindings[touch.gesture])
-                        is HomeTouch.LongPress -> {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            homeMenu = touch.at
-                        }
-                    }
-                }
-                // A folder being edited counts only while it exists (it may vanish under the dialog).
-                val editing = editingFolder?.let { id -> items.any { it.id == id && it.content is ItemContent.Folder } } == true
-                val dialogOpen = editing || showAccessibilityHelp || homeMenu != null
-                val closeDrawer = {
-                    drawerState = DrawerState.CLOSED
-                    drawerViewModel.clearQuery()
-                }
-                // A drag out of the drawer keeps the drawer composed (invisible) until the drag ends.
-                LaunchedEffect(dragController.isDragging) {
-                    if (!dragController.isDragging && drawerState == DrawerState.DRAGGING_OUT) closeDrawer()
-                    // Likewise a folder that an app was dragged out of.
-                    if (!dragController.isDragging && openFolder?.hiddenByDrag == true) openFolder = null
-                    if (dragController.isDragging) resizingWidget = null
-                    // And the widget picker a widget was dragged out of.
-                    if (!dragController.isDragging && pickerHiddenByDrag) {
-                        pickerOpen = false
-                        pickerHiddenByDrag = false
-                        pickerDragged = null
-                    }
-                }
-
-                // Home: close the drawer, or (only when already on home) go back to the first page.
-                // Read state through rememberUpdatedState: the listener outlives this composition.
-                val currentDialogOpen by rememberUpdatedState(dialogOpen)
-                val currentHomeAction by rememberUpdatedState(bindings[Gesture.HOME_PRESSED])
-                val currentDrawerOpen by rememberUpdatedState(drawerOpen)
-                val currentFolderOpen by rememberUpdatedState(openFolder != null)
-                val currentPickerOpen by rememberUpdatedState(pickerOpen)
-                val currentFrameOpen by rememberUpdatedState(resizingWidget != null)
-                val currentCloseDrawer by rememberUpdatedState(closeDrawer)
-                DisposableEffect(Unit) {
-                    val listener = Consumer<Intent> { intent ->
-                        if (!intent.hasCategory(Intent.CATEGORY_HOME)) return@Consumer
-                        val alreadyHome = isAlreadyHome(hasWindowFocus(), intent.flags)
-                        dragController.cancel()
-                        homePresses++
-                        val action = homeIntentAction(
-                            currentDialogOpen,
-                            currentDrawerOpen,
-                            currentFolderOpen,
-                            alreadyHome,
-                            pickerOpen = currentPickerOpen,
-                            widgetFrameOpen = currentFrameOpen,
-                        )
-                        when (action) {
-                            HomeAction.CLOSE_DIALOG -> {
-                                editingFolder = null
-                                showAccessibilityHelp = false
-                                homeMenu = null
-                            }
-                            HomeAction.CLOSE_PICKER -> pickerOpen = false
-                            HomeAction.CLOSE_WIDGET_FRAME -> resizingWidget = null
-                            HomeAction.CLOSE_DRAWER -> currentCloseDrawer()
-                            HomeAction.CLOSE_FOLDER -> openFolder = null
-                            HomeAction.HOME_GESTURE -> dispatcher.run(currentHomeAction)
-                            HomeAction.NONE -> Unit
-                        }
-                    }
-                    addOnNewIntentListener(listener)
-                    onDispose { removeOnNewIntentListener(listener) }
-                }
-                BackHandler(enabled = drawerOpen) { closeDrawer() }
-                // Back on the home screen does nothing; otherwise Android 9-11 finishes and recreates us.
-                BackHandler(enabled = !drawerOpen) { }
-                // Registered last, so it wins: Back closes an open folder first.
-                BackHandler(enabled = openFolder != null) { openFolder = null }
-                BackHandler(enabled = resizingWidget != null) { resizingWidget = null }
-                BackHandler(enabled = pickerOpen) { pickerOpen = false }
-
-                // Over the wallpaper the bars need light icons; over the drawer they follow the theme.
-                val dark = isSystemInDarkTheme()
-                LaunchedEffect(drawerOpen, dark) {
-                    val lightBars = drawerOpen && !dark
-                    WindowCompat.getInsetsController(window, window.decorView).apply {
-                        isAppearanceLightStatusBars = lightBars
-                        isAppearanceLightNavigationBars = lightBars
-                    }
-                }
-
-                CompositionLocalProvider(
-                    LocalDragController provides dragController,
-                    LocalActionRunner provides dispatcher::run,
-                    LocalWidgetViews provides widgetViews,
-                    LocalHomePresses provides homePresses,
-                    LocalAppearance provides appearance,
-                ) {
-                    Box(Modifier.fillMaxSize()) {
-                        HomeScreen(
-                            viewModel = homeViewModel,
-                            pagerState = pagerState,
-                            onHomeTouch = onHomeTouch,
-                            gesturesEnabled = drawerState == DrawerState.CLOSED && openFolder == null && !dialogOpen && !pickerOpen &&
-                                resizingWidget == null,
-                            onWidgetSetUp = ::setUpWidget,
-                            onWidgetLongPress = { resizingWidget = it.id },
-                            widgetFrame = resizingWidget?.let { id ->
-                                WidgetFrameState(
-                                    id = id,
-                                    rejections = resizeRejections,
-                                    onResize = { wid, area ->
-                                        homeViewModel.resizeWidget(wid, area) {
-                                            resizeRejections++
-                                            Toast.makeText(this@HomeActivity, R.string.drop_no_room, Toast.LENGTH_SHORT).show()
-                                        }
-                                    },
-                                    onRemove = { wid ->
-                                        resizingWidget = null
-                                        homeViewModel.remove(wid)
-                                    },
-                                    onDismiss = { resizingWidget = null },
+                        val appList = container.appRepository.apps.value
+                        value = withContext(Dispatchers.IO) {
+                            runCatching {
+                                WidgetCatalog.groups(
+                                    specs = container.widgets.specs(),
+                                    appLabel = { pkg, user -> appList.firstOrNull { it.key.packageName == pkg && it.key.userSerial == user }?.label },
+                                    cell = cell,
+                                    columns = homeLayout.columns,
+                                    rows = homeLayout.rows,
                                 )
-                            },
-                            onOpenFolder = { item, anchor -> openFolder = OpenFolder(item.id, anchor) },
-                            onEditFolder = { editingFolder = it.id },
-                        )
-                        AnimatedVisibility(
-                            visible = openFolder != null,
-                            enter = fadeIn(tween(FOLDER_ANIM_MS)) + scaleIn(tween(FOLDER_ANIM_MS), initialScale = 0.9f),
-                            // A folder hidden by a drag-out is already invisible: no exit animation.
-                            exit = if (lastFolder?.hiddenByDrag == true) {
-                                ExitTransition.None
-                            } else {
-                                fadeOut(tween(FOLDER_ANIM_MS)) + scaleOut(tween(FOLDER_ANIM_MS), targetScale = 0.9f)
-                            },
-                        ) {
-                            val open = openFolder ?: lastFolder ?: return@AnimatedVisibility
-                            val folderItem = items.firstOrNull { it.id == open.folderId }
-                            val folder = folderItem?.content as? ItemContent.Folder ?: return@AnimatedVisibility
-                            FolderPanel(
-                                item = folderItem,
-                                folder = folder,
-                                anchor = open.anchor,
-                                hidden = open.hiddenByDrag,
-                                onClose = { openFolder = null },
-                                onEdit = { editingFolder = open.folderId },
-                                onDragOut = { openFolder = openFolder?.copy(hiddenByDrag = true) },
-                                onLaunch = { app ->
-                                    container.appActions.launch(app, null)
-                                    openFolder = null
-                                },
-                                onRemoveEntry = homeViewModel::remove,
-                            )
+                            }.getOrDefault(emptyList())
                         }
-                        AnimatedVisibility(
-                            visible = drawerState != DrawerState.CLOSED,
-                            enter = slideInVertically { it } + fadeIn(),
-                            // A drawer hidden by a drag-out vanishes at once, so it never catches taps.
-                            exit = if (drawerHiddenByDrag) ExitTransition.None else slideOutVertically { it } + fadeOut(),
-                        ) {
-                            DrawerScreen(
-                                viewModel = drawerViewModel,
-                                onClose = closeDrawer,
-                                onDragOut = {
-                                    drawerHiddenByDrag = true
-                                    drawerState = DrawerState.DRAGGING_OUT
-                                },
-                                onAddToHome = { key ->
-                                    homeViewModel.addToHome(key, dragController.currentPage)
-                                    closeDrawer()
-                                    Toast.makeText(this@HomeActivity, R.string.added_to_home, Toast.LENGTH_SHORT).show()
-                                },
-                                focusSearch = drawerFocusSearch,
-                                modifier = Modifier.graphicsLayer {
-                                    alpha = if (drawerHiddenByDrag) 0f else 1f
-                                },
-                            )
-                        }
-                        AnimatedVisibility(
-                            visible = pickerOpen,
-                            enter = slideInVertically { it } + fadeIn(),
-                            exit = if (pickerHiddenByDrag) ExitTransition.None else slideOutVertically { it } + fadeOut(),
-                        ) {
-                            WidgetPicker(
-                                groups = pickerGroups,
-                                cell = cellSize ?: CellSize(80f, 115f),
-                                onClose = { pickerOpen = false },
-                                onAdd = { w ->
-                                    pickerOpen = false
-                                    addWidget(w.spec, w.spans.default, AddTarget.FirstFree(dragController.currentPage))
-                                },
-                                onDragOut = { w ->
-                                    pickerDragged = w
-                                    pickerHiddenByDrag = true
-                                },
-                                modifier = Modifier.graphicsLayer { alpha = if (pickerHiddenByDrag) 0f else 1f },
-                            )
-                        }
-                        // Above the folder panel, so they show while dragging an app out of a folder.
-                        homeMenu?.let { at ->
-                            HomeMenu(
-                                at,
-                                onDismiss = { homeMenu = null },
-                                onSettings = { dispatcher.run(LauncherAction.OpenSettings) },
-                                onWidgets = { pickerOpen = true },
-                            )
-                        }
-                        RemoveTarget(Modifier.align(Alignment.TopCenter))
-                        DragOverlay()
                     }
-                    if (showAccessibilityHelp) AccessibilityHelpDialog(onDismiss = { showAccessibilityHelp = false })
-                    editingFolder?.let { id ->
-                        val folder = items.firstOrNull { it.id == id }?.content as? ItemContent.Folder
-                        if (folder != null) {
-                            FolderEditDialog(
-                                folder = folder,
-                                labels = labels,
-                                onDismiss = { editingFolder = null },
-                                onSave = { name, swipe, cover ->
-                                    homeViewModel.updateFolder(id, name, swipe, cover)
-                                    editingFolder = null
-                                },
+                    SideEffect {
+                        homeViewModel.onPickerDrop = { target ->
+                            val w = pickerDragged
+                            val span = w?.spans?.default
+                            when {
+                                w == null || span == null -> Unit
+                                GridLogic.planDrop(items, null, target, homeLayout, span = span) == DropPlan.Reject ->
+                                    Toast.makeText(this@HomeActivity, R.string.drop_no_room, Toast.LENGTH_SHORT).show()
+                                else -> addWidget(w.spec, span, AddTarget.Drop(target))
+                            }
+                        }
+                    }
+                    var showAccessibilityHelp by rememberSaveable { mutableStateOf(false) }
+                    var drawerFocusSearch by remember { mutableStateOf(false) }
+                    val bindings by container.gestureBindings.collectAsStateWithLifecycle()
+                    val haptics = LocalHapticFeedback.current
+                    // Keeps the panel's content while its exit animation runs.
+                    var lastFolder by remember { mutableStateOf<OpenFolder?>(null) }
+                    SideEffect { if (openFolder != null) lastFolder = openFolder }
+                    // A folder that vanished (uninstalled apps, removed) closes; not mid-drag, though.
+                    LaunchedEffect(items, openFolder) {
+                        val open = openFolder ?: return@LaunchedEffect
+                        if (!open.hiddenByDrag && items.none { it.id == open.folderId && it.content is ItemContent.Folder }) openFolder = null
+                    }
+                    val pageCount by homeViewModel.pageCount.collectAsStateWithLifecycle()
+                    val pageHold = remember { PageHold() }
+                    LaunchedEffect(pageCount) { pageHold.onStoredPagesChanged(pageCount) }
+                    val pagerState = rememberPagerState { pagerPageCount(pageCount, dragController.isDragging, pageHold.pages) }
+                    val currentDefaultPage by rememberUpdatedState(appearance.general.defaultPage)
+                    // A cold start opens on the default page (Nova), once the stored page count is known.
+                    if (savedInstanceState == null) {
+                        LaunchedEffect(Unit) {
+                            val pages = container.layoutRepository.pageCount.first()
+                            pagerState.scrollToPage(defaultPage(appearance.general.defaultPage, pages))
+                        }
+                    }
+                    LaunchedEffect(pagerState) { snapshotFlow { pagerState.currentPage }.collect { resizingWidget = null } }
+                    // Set when a drag leaves the drawer, so the drawer stays invisible while it closes.
+                    var drawerHiddenByDrag by remember { mutableStateOf(false) }
+                    SideEffect {
+                        dragController.onDrop = { subject, result ->
+                            if (result is DropResult.OnCell && result.target.container == Container.DESKTOP) {
+                                pageHold.onDrop(result.target.page, pageCount)
+                            }
+                            homeViewModel.onDrop(subject, result) {
+                                pageHold.onRejected()
+                                Toast.makeText(this@HomeActivity, R.string.drop_no_room, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                    val scope = rememberCoroutineScope()
+                    val openDrawer = { focusSearch: Boolean ->
+                        drawerHiddenByDrag = false
+                        drawerFocusSearch = focusSearch
+                        drawerState = DrawerState.OPEN
+                    }
+                    val dispatcher = remember {
+                        ActionDispatcher(
+                            container.systemActions,
+                            object : HomeUi {
+                                override fun openDrawer(focusSearch: Boolean) = openDrawer(focusSearch)
+                                override fun goToDefaultPage() {
+                                    scope.launch { pagerState.animateScrollToPage(defaultPage(currentDefaultPage, pagerState.pageCount)) }
+                                }
+                                override fun openSettings() {
+                                    startActivity(Intent(this@HomeActivity, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                }
+                                override fun launchApp(app: AppKey) = container.appActions.launch(app, null)
+                                override fun showAccessibilityHelp() {
+                                    showAccessibilityHelp = true
+                                }
+                            },
+                        )
+                    }
+                    val onHomeTouch = { touch: HomeTouch ->
+                        when (touch) {
+                            is HomeTouch.Fired -> dispatcher.run(bindings[touch.gesture])
+                            is HomeTouch.LongPress -> {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                homeMenu = touch.at
+                            }
+                        }
+                    }
+                    // A folder being edited counts only while it exists (it may vanish under the dialog).
+                    val editing = editingFolder?.let { id -> items.any { it.id == id && it.content is ItemContent.Folder } } == true
+                    val dialogOpen = editing || showAccessibilityHelp || homeMenu != null
+                    val closeDrawer = {
+                        drawerState = DrawerState.CLOSED
+                        drawerViewModel.clearQuery()
+                    }
+                    // A drag out of the drawer keeps the drawer composed (invisible) until the drag ends.
+                    LaunchedEffect(dragController.isDragging) {
+                        if (!dragController.isDragging && drawerState == DrawerState.DRAGGING_OUT) closeDrawer()
+                        // Likewise a folder that an app was dragged out of.
+                        if (!dragController.isDragging && openFolder?.hiddenByDrag == true) openFolder = null
+                        if (dragController.isDragging) resizingWidget = null
+                        // And the widget picker a widget was dragged out of.
+                        if (!dragController.isDragging && pickerHiddenByDrag) {
+                            pickerOpen = false
+                            pickerHiddenByDrag = false
+                            pickerDragged = null
+                        }
+                    }
+
+                    // Home: close the drawer, or (only when already on home) go back to the first page.
+                    // Read state through rememberUpdatedState: the listener outlives this composition.
+                    val currentDialogOpen by rememberUpdatedState(dialogOpen)
+                    val currentHomeAction by rememberUpdatedState(bindings[Gesture.HOME_PRESSED])
+                    val currentDrawerOpen by rememberUpdatedState(drawerOpen)
+                    val currentFolderOpen by rememberUpdatedState(openFolder != null)
+                    val currentPickerOpen by rememberUpdatedState(pickerOpen)
+                    val currentFrameOpen by rememberUpdatedState(resizingWidget != null)
+                    val currentCloseDrawer by rememberUpdatedState(closeDrawer)
+                    DisposableEffect(Unit) {
+                        val listener = Consumer<Intent> { intent ->
+                            if (!intent.hasCategory(Intent.CATEGORY_HOME)) return@Consumer
+                            val alreadyHome = isAlreadyHome(hasWindowFocus(), intent.flags)
+                            dragController.cancel()
+                            homePresses++
+                            val action = homeIntentAction(
+                                currentDialogOpen,
+                                currentDrawerOpen,
+                                currentFolderOpen,
+                                alreadyHome,
+                                pickerOpen = currentPickerOpen,
+                                widgetFrameOpen = currentFrameOpen,
                             )
+                            when (action) {
+                                HomeAction.CLOSE_DIALOG -> {
+                                    editingFolder = null
+                                    showAccessibilityHelp = false
+                                    homeMenu = null
+                                }
+                                HomeAction.CLOSE_PICKER -> pickerOpen = false
+                                HomeAction.CLOSE_WIDGET_FRAME -> resizingWidget = null
+                                HomeAction.CLOSE_DRAWER -> currentCloseDrawer()
+                                HomeAction.CLOSE_FOLDER -> openFolder = null
+                                HomeAction.HOME_GESTURE -> dispatcher.run(currentHomeAction)
+                                HomeAction.NONE -> Unit
+                            }
+                        }
+                        addOnNewIntentListener(listener)
+                        onDispose { removeOnNewIntentListener(listener) }
+                    }
+                    BackHandler(enabled = drawerOpen) { closeDrawer() }
+                    // Back on the home screen does nothing; otherwise Android 9-11 finishes and recreates us.
+                    BackHandler(enabled = !drawerOpen) { }
+                    // Registered last, so it wins: Back closes an open folder first.
+                    BackHandler(enabled = openFolder != null) { openFolder = null }
+                    BackHandler(enabled = resizingWidget != null) { resizingWidget = null }
+                    BackHandler(enabled = pickerOpen) { pickerOpen = false }
+
+                    // Over the wallpaper the bars need light icons; over the drawer they follow the theme.
+                    val dark = isSystemInDarkTheme()
+                    LaunchedEffect(drawerOpen, dark) {
+                        val lightBars = drawerOpen && !dark
+                        WindowCompat.getInsetsController(window, window.decorView).apply {
+                            isAppearanceLightStatusBars = lightBars
+                            isAppearanceLightNavigationBars = lightBars
+                        }
+                    }
+
+                    CompositionLocalProvider(
+                        LocalDragController provides dragController,
+                        LocalActionRunner provides dispatcher::run,
+                        LocalWidgetViews provides widgetViews,
+                        LocalHomePresses provides homePresses,
+                        LocalAppearance provides appearance,
+                    ) {
+                        Box(Modifier.fillMaxSize()) {
+                            HomeScreen(
+                                config = homeLayout,
+                                viewModel = homeViewModel,
+                                pagerState = pagerState,
+                                onHomeTouch = onHomeTouch,
+                                gesturesEnabled = drawerState == DrawerState.CLOSED && openFolder == null && !dialogOpen && !pickerOpen &&
+                                    resizingWidget == null,
+                                onWidgetSetUp = ::setUpWidget,
+                                onWidgetLongPress = { resizingWidget = it.id },
+                                widgetFrame = resizingWidget?.let { id ->
+                                    WidgetFrameState(
+                                        id = id,
+                                        rejections = resizeRejections,
+                                        onResize = { wid, area ->
+                                            homeViewModel.resizeWidget(wid, area) {
+                                                resizeRejections++
+                                                Toast.makeText(this@HomeActivity, R.string.drop_no_room, Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        onRemove = { wid ->
+                                            resizingWidget = null
+                                            homeViewModel.remove(wid)
+                                        },
+                                        onDismiss = { resizingWidget = null },
+                                    )
+                                },
+                                onOpenFolder = { item, anchor -> openFolder = OpenFolder(item.id, anchor) },
+                                onEditFolder = { editingFolder = it.id },
+                            )
+                            AnimatedVisibility(
+                                visible = openFolder != null,
+                                enter = fadeIn(tween(FOLDER_ANIM_MS)) + scaleIn(tween(FOLDER_ANIM_MS), initialScale = 0.9f),
+                                // A folder hidden by a drag-out is already invisible: no exit animation.
+                                exit = if (lastFolder?.hiddenByDrag == true) {
+                                    ExitTransition.None
+                                } else {
+                                    fadeOut(tween(FOLDER_ANIM_MS)) + scaleOut(tween(FOLDER_ANIM_MS), targetScale = 0.9f)
+                                },
+                            ) {
+                                val open = openFolder ?: lastFolder ?: return@AnimatedVisibility
+                                val folderItem = items.firstOrNull { it.id == open.folderId }
+                                val folder = folderItem?.content as? ItemContent.Folder ?: return@AnimatedVisibility
+                                FolderPanel(
+                                    item = folderItem,
+                                    folder = folder,
+                                    anchor = open.anchor,
+                                    hidden = open.hiddenByDrag,
+                                    onClose = { openFolder = null },
+                                    onEdit = { editingFolder = open.folderId },
+                                    onDragOut = { openFolder = openFolder?.copy(hiddenByDrag = true) },
+                                    onLaunch = { app ->
+                                        container.appActions.launch(app, null)
+                                        openFolder = null
+                                    },
+                                    onRemoveEntry = homeViewModel::remove,
+                                )
+                            }
+                            AnimatedVisibility(
+                                visible = drawerState != DrawerState.CLOSED,
+                                enter = slideInVertically { it } + fadeIn(),
+                                // A drawer hidden by a drag-out vanishes at once, so it never catches taps.
+                                exit = if (drawerHiddenByDrag) ExitTransition.None else slideOutVertically { it } + fadeOut(),
+                            ) {
+                                DrawerScreen(
+                                    viewModel = drawerViewModel,
+                                    onClose = closeDrawer,
+                                    onDragOut = {
+                                        drawerHiddenByDrag = true
+                                        drawerState = DrawerState.DRAGGING_OUT
+                                    },
+                                    onAddToHome = { key ->
+                                        homeViewModel.addToHome(key, dragController.currentPage)
+                                        closeDrawer()
+                                        Toast.makeText(this@HomeActivity, R.string.added_to_home, Toast.LENGTH_SHORT).show()
+                                    },
+                                    focusSearch = drawerFocusSearch,
+                                    modifier = Modifier.graphicsLayer {
+                                        alpha = if (drawerHiddenByDrag) 0f else 1f
+                                    },
+                                )
+                            }
+                            AnimatedVisibility(
+                                visible = pickerOpen,
+                                enter = slideInVertically { it } + fadeIn(),
+                                exit = if (pickerHiddenByDrag) ExitTransition.None else slideOutVertically { it } + fadeOut(),
+                            ) {
+                                WidgetPicker(
+                                    groups = pickerGroups,
+                                    cell = cellSize ?: CellSize(80f, 115f),
+                                    onClose = { pickerOpen = false },
+                                    onAdd = { w ->
+                                        pickerOpen = false
+                                        addWidget(w.spec, w.spans.default, AddTarget.FirstFree(dragController.currentPage))
+                                    },
+                                    onDragOut = { w ->
+                                        pickerDragged = w
+                                        pickerHiddenByDrag = true
+                                    },
+                                    modifier = Modifier.graphicsLayer { alpha = if (pickerHiddenByDrag) 0f else 1f },
+                                )
+                            }
+                            // Above the folder panel, so they show while dragging an app out of a folder.
+                            homeMenu?.let { at ->
+                                HomeMenu(
+                                    at,
+                                    onDismiss = { homeMenu = null },
+                                    onSettings = { dispatcher.run(LauncherAction.OpenSettings) },
+                                    onWidgets = { pickerOpen = true },
+                                )
+                            }
+                            RemoveTarget(Modifier.align(Alignment.TopCenter))
+                            DragOverlay()
+                        }
+                        if (showAccessibilityHelp) AccessibilityHelpDialog(onDismiss = { showAccessibilityHelp = false })
+                        editingFolder?.let { id ->
+                            val folder = items.firstOrNull { it.id == id }?.content as? ItemContent.Folder
+                            if (folder != null) {
+                                FolderEditDialog(
+                                    folder = folder,
+                                    labels = labels,
+                                    onDismiss = { editingFolder = null },
+                                    onSave = { name, swipe, cover ->
+                                        homeViewModel.updateFolder(id, name, swipe, cover)
+                                        editingFolder = null
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -533,14 +547,8 @@ enum class DrawerState { CLOSED, OPEN, DRAGGING_OUT }
 
 private const val FOLDER_ANIM_MS = 150
 
-/** The home grid (configurable in M6). */
-private val LAYOUT = LayoutConfig()
-
 /** Request code of the widget configuration screen. */
 private const val REQUEST_CONFIGURE_WIDGET = 11
-
-/** The page "Go to default page" goes to; configurable in M6. */
-private const val DEFAULT_PAGE = 0
 
 /** The open folder: which one, the icon it opened from, and whether a drag-out has hidden it. */
 data class OpenFolder(val folderId: Long, val anchor: Rect, val hiddenByDrag: Boolean = false)
