@@ -55,7 +55,7 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
                 DropPlan.Reject -> return@withTransaction false
                 is DropPlan.Place -> placeTopLevel(draggedId, app, target, pages)
                 is DropPlan.PlaceAndDisplace -> {
-                    dao.move(plan.displacedId, target.container.name, pageFor(target), plan.displacedTo.x, plan.displacedTo.y)
+                    applyMoves(plan.moves, target)
                     placeTopLevel(draggedId, app, target, pages)
                 }
                 is DropPlan.CreateFolder -> {
@@ -163,6 +163,10 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
         val pages = currentPageCount()
         val wanted = maxOf(1, used + 1)
         if (wanted < pages) dao.putMeta(LayoutMetaEntity(pageCount = wanted))
+    }
+
+    private suspend fun applyMoves(moves: List<Move>, target: DropTarget) {
+        for (m in moves) dao.move(m.id, target.container.name, pageFor(target), m.to.x, m.to.y)
     }
 
     /** Puts an existing top-level item, or a new [app], on [target] (which the plan made free). */

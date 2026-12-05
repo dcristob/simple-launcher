@@ -77,7 +77,7 @@ class GridLogicTest {
     @Test
     fun planDrop_occupiedDisplacesToNearest() {
         assertEquals(
-            DropPlan.PlaceAndDisplace(desk(0, 0), 2, Cell(1, 0)),
+            DropPlan.PlaceAndDisplace(desk(0, 0), listOf(Move(2, Cell(1, 0)))),
             GridLogic.planDrop(listOf(item(2, 0, 0)), null, desk(0, 0), config),
         )
     }
@@ -86,7 +86,7 @@ class GridLogicTest {
     fun planDrop_movingItemFreesItsOldCell() {
         val items = fullPage(skip = setOf(0 to 0, 4 to 5)) + item(2, 0, 0) + item(1, 4, 5)
         assertEquals(
-            DropPlan.PlaceAndDisplace(desk(0, 0), 2, Cell(4, 5)),
+            DropPlan.PlaceAndDisplace(desk(0, 0), listOf(Move(2, Cell(4, 5)))),
             GridLogic.planDrop(items, 1, desk(0, 0), config),
         )
     }
@@ -124,7 +124,7 @@ class GridLogicTest {
     @Test
     fun planDrop_offCenterOnAppDisplaces() {
         val plan = GridLogic.planDrop(listOf(item(2, 0, 0)), null, desk(0, 0), config, center = false)
-        assertEquals(DropPlan.PlaceAndDisplace(desk(0, 0), 2, Cell(1, 0)), plan)
+        assertEquals(DropPlan.PlaceAndDisplace(desk(0, 0), listOf(Move(2, Cell(1, 0)))), plan)
     }
 
     @Test
@@ -142,7 +142,7 @@ class GridLogicTest {
         val items = listOf(item(2, 0, 0), folder(3, 4, 4))
         val plan = GridLogic.planDrop(items, 3, desk(0, 0), config, center = true)
         assertTrue(plan is DropPlan.PlaceAndDisplace)
-        assertEquals(2L, (plan as DropPlan.PlaceAndDisplace).displacedId)
+        assertEquals(listOf(2L), (plan as DropPlan.PlaceAndDisplace).moves.map { it.id })
     }
 
     @Test
@@ -154,5 +154,111 @@ class GridLogicTest {
     @Test
     fun planDrop_centerOnFullPageAppCreatesFolder() {
         assertEquals(DropPlan.CreateFolder(100), GridLogic.planDrop(fullPage(), null, desk(0, 0), config, center = true))
+    }
+
+    // --- Multi-cell items (widgets) ---
+
+    private val wp = io.github.simplelauncher.widget.WidgetProvider("w", "w.W", 0)
+
+    private fun widget(id: Long, x: Int, y: Int, sx: Int, sy: Int, page: Int = 0) =
+        HomeItem(id, Container.DESKTOP, page, x, y, ItemContent.Widget(wp, id.toInt()), sx, sy)
+
+    private fun app(id: Long, x: Int, y: Int) = item(id, x, y)
+
+    @Test
+    fun firstFreeAreaSkipsWidgets() {
+        val items = listOf(widget(1, 0, 0, 2, 2))
+        assertEquals(Cell(2, 0), GridLogic.firstFree(items, Container.DESKTOP, 0, config))
+        assertEquals(Cell(2, 0), GridLogic.firstFreeArea(items, 0, Span(2, 2), config))
+    }
+
+    @Test
+    fun firstFreeAreaNoneWhenFull() {
+        assertNull(GridLogic.firstFreeArea(fullPage(skip = setOf(3 to 3)), 0, Span(2, 1), config))
+        assertEquals(Cell(3, 3), GridLogic.firstFreeArea(fullPage(skip = setOf(3 to 3)), 0, Span(1, 1), config))
+    }
+
+    @Test
+    fun fitsChecksBoundsAndOverlap() {
+        val items = listOf(widget(1, 0, 0, 2, 2))
+        assertFalse(GridLogic.fits(items, Container.DESKTOP, 0, Area(1, 1, 2, 2), config))
+        assertTrue(GridLogic.fits(items, Container.DESKTOP, 0, Area(1, 1, 2, 2), config, ignoreId = 1))
+        assertFalse(GridLogic.fits(emptyList(), Container.DESKTOP, 0, Area(4, 0, 2, 1), config))
+    }
+
+    @Test
+    fun widgetDropOnFreeAreaPlaces() {
+        assertEquals(DropPlan.Place(desk(3, 4)), GridLogic.planDrop(emptyList(), null, desk(3, 4), config, span = Span(2, 2)))
+    }
+
+    @Test
+    fun widgetDropOffGridRejected() {
+        assertEquals(DropPlan.Reject, GridLogic.planDrop(emptyList(), null, desk(4, 0), config, span = Span(2, 2)))
+    }
+
+    @Test
+    fun widgetDropMovesNeighbours() {
+        val plan = GridLogic.planDrop(listOf(app(1, 1, 1), app(2, 2, 1)), null, desk(1, 1), config, span = Span(2, 1))
+        assertEquals(DropPlan.PlaceAndDisplace(desk(1, 1), listOf(Move(1, Cell(1, 0)), Move(2, Cell(2, 0)))), plan)
+    }
+
+    @Test
+    fun widgetDropRejectedWhenNoRoom() {
+        // The 2×1 area at (0,1) holds two apps, and only one cell is free for them.
+        val items = fullPage(skip = setOf(0 to 0))
+        assertEquals(DropPlan.Reject, GridLogic.planDrop(items, null, desk(0, 1), config, span = Span(2, 1)))
+    }
+
+    @Test
+    fun appOnWidgetMovesWidget() {
+        val plan = GridLogic.planDrop(listOf(widget(1, 0, 0, 2, 2)), null, desk(1, 1), config, center = true)
+        assertEquals(DropPlan.PlaceAndDisplace(desk(1, 1), listOf(Move(1, Cell(2, 0)))), plan)
+    }
+
+    @Test
+    fun appOnWidgetRejectedIfWidgetCannotMove() {
+        // Everything outside the widget is full except one cell: no other 2×2 hole.
+        val items = fullPage(skip = setOf(0 to 0, 1 to 0, 0 to 1, 1 to 1, 4 to 5)) + widget(1, 0, 0, 2, 2)
+        assertEquals(DropPlan.Reject, GridLogic.planDrop(items, null, desk(0, 0), config, center = true))
+    }
+
+    @Test
+    fun widgetNeverInDock() {
+        assertEquals(DropPlan.Reject, GridLogic.planDrop(emptyList(), null, dock(0), config, span = Span(2, 1)))
+        assertEquals(DropPlan.Reject, GridLogic.planDrop(listOf(widget(1, 0, 0, 1, 1)), 1, dock(0), config))
+    }
+
+    @Test
+    fun widgetCenterDropMakesNoFolder() {
+        val plan = GridLogic.planDrop(listOf(widget(1, 0, 0, 1, 1), app(2, 3, 3)), 1, desk(3, 3), config, center = true)
+        assertEquals(DropPlan.PlaceAndDisplace(desk(3, 3), listOf(Move(2, Cell(3, 2)))), plan)
+    }
+
+    @Test
+    fun resizeIntoFreeSpace() {
+        assertEquals(DropPlan.Place(desk(0, 0)), GridLogic.planResize(listOf(widget(1, 0, 0, 2, 2)), 1, Area(0, 0, 3, 2), config))
+    }
+
+    @Test
+    fun resizePushesNeighbour() {
+        val plan = GridLogic.planResize(listOf(widget(1, 0, 0, 2, 2), app(2, 2, 0)), 1, Area(0, 0, 3, 2), config)
+        assertEquals(DropPlan.PlaceAndDisplace(desk(0, 0), listOf(Move(2, Cell(3, 0)))), plan)
+    }
+
+    @Test
+    fun resizeIgnoresItself() {
+        assertEquals(DropPlan.Place(desk(0, 0)), GridLogic.planResize(listOf(widget(1, 0, 0, 3, 3)), 1, Area(0, 0, 2, 2), config))
+    }
+
+    @Test
+    fun resizeOffGridRejected() {
+        assertEquals(DropPlan.Reject, GridLogic.planResize(listOf(widget(1, 4, 0, 1, 1)), 1, Area(4, 0, 2, 1), config))
+    }
+
+    @Test
+    fun addAppNeverInsideWidget() {
+        val items = listOf(widget(1, 0, 0, 5, 1))
+        assertFalse(GridLogic.isFree(items, Container.DESKTOP, 0, Cell(3, 0), config))
+        assertEquals(Cell(0, 1), GridLogic.firstFree(items, Container.DESKTOP, 0, config))
     }
 }
