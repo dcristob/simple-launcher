@@ -157,12 +157,12 @@
 **Interfaces:**
 - Consumes: `AppInfo` and `AppKey` (Task 2).
 - Produces:
-  - `interface AppSource { fun loadApps(): List<AppInfo>; fun changes(): Flow<Unit> }`. `changes()` emits whenever a package is added, removed, changed, made available or made unavailable.
+  - `interface AppSource { fun loadApps(): List<AppInfo>; fun changes(): Flow<String?> }`. `changes()` emits the changed package name (or null for a bulk change, such as a work profile becoming available) whenever a package is added, removed, changed, made available or made unavailable.
   - `class LauncherAppsSource(context: Context) : AppSource`. It uses `LauncherApps.getActivityList(null, user)` for every `UserManager.userProfiles`. `userSerial` comes from `UserManager.getSerialNumberForUser`. `changes()` is a `callbackFlow` registering a `LauncherApps.Callback`.
   - `class AppRepository(source: AppSource, scope: CoroutineScope, ioDispatcher: CoroutineDispatcher) { val apps: StateFlow<List<AppInfo>> }`. It loads on start and reloads on every `changes()` emission. The list is sorted with `AppSearch.sortAlphabetically`.
   - `class AppContainer(context: Context) { val appRepository: AppRepository; val launcherApps: LauncherApps }`, reachable as `(application as LauncherApplication).container`.
 
-- [ ] **Step 1: Write the failing tests** with a `FakeAppSource` that has a `MutableSharedFlow<Unit>` and a mutable list.
+- [ ] **Step 1: Write the failing tests** with a `FakeAppSource` that has a `MutableSharedFlow<String?>` and a mutable list.
   ```kotlin
   @Test fun loadsInitialAppsSorted() = runTest {
       val src = FakeAppSource(mutableListOf(app("Zed"), app("Alpha")))
@@ -267,7 +267,7 @@
     - Long-pressing an item shows `AppContextMenu`, a `DropdownMenu` with the app's shortcuts (icon + short label), then "App info" and "Uninstall".
     - Back press or a swipe down at the top of the list calls `onClose`.
 
-- [ ] **Step 1: Implement `IconCache` and `AppActions`, and add them to `AppContainer`.** Also call `iconCache.invalidate(pkg)` from an app-change listener. For that, extend `AppSource.changes()` to `Flow<String?>`, which carries the changed package name, or null for a bulk change, and update the Task 3 fake and tests accordingly.
+- [ ] **Step 1: Implement `IconCache` and `AppActions`, and add them to `AppContainer`.** Collect `AppSource.changes()` in `AppContainer`'s scope: call `iconCache.invalidate(pkg)` for a non-null package name, and clear the whole cache on null.
 - [ ] **Step 2: Implement `HomeScreen`, `DrawerScreen`, `AppGridItem` and `AppContextMenu` with the behaviour above.** All strings go in `strings.xml`.
 - [ ] **Step 3: Wire up `HomeActivity`.**
   - `var drawerOpen by rememberSaveable { mutableStateOf(false) }`. Using `rememberSaveable` keeps the drawer state across rotation.
