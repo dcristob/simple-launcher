@@ -45,7 +45,7 @@ class HomeViewModel(private val layout: LayoutRepository, apps: StateFlow<List<A
 
     suspend fun applyDrop(subject: DragSubject, result: DropResult, onRejected: () -> Unit) {
         when (result) {
-            DropResult.Nothing -> Unit
+            DropResult.Nothing, is DropResult.InFolder -> Unit
             DropResult.Remove -> subject.itemId?.let { layout.remove(it) }
             is DropResult.OnCell -> if (!layout.drop(subject.itemId, subject.content.appKey, result.target)) onRejected()
         }

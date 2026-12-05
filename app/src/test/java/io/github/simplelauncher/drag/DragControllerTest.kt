@@ -26,7 +26,7 @@ class DragControllerTest {
     fun resolve_gridCellFromPointer() {
         controller.register("page-0", GridZone(Rect(0f, 0f, 500f, 600f), page = 0, columns = 5, rows = 6))
         startAt(DragSource.DRAWER, 250f, 350f)
-        assertEquals(DropResult.OnCell(DropTarget(Container.DESKTOP, 0, Cell(2, 3))), controller.resolve())
+        assertEquals(DropResult.OnCell(DropTarget(Container.DESKTOP, 0, Cell(2, 3)), center = true), controller.resolve())
     }
 
     @Test
@@ -42,7 +42,7 @@ class DragControllerTest {
         controller.register("page-1", GridZone(Rect(0f, 0f, 500f, 600f), page = 1, columns = 5, rows = 6))
         controller.currentPage = 1
         startAt(DragSource.DRAWER, 50f, 50f)
-        assertEquals(DropResult.OnCell(DropTarget(Container.DESKTOP, 1, Cell(0, 0))), controller.resolve())
+        assertEquals(DropResult.OnCell(DropTarget(Container.DESKTOP, 1, Cell(0, 0)), center = true), controller.resolve())
     }
 
     @Test
@@ -65,7 +65,7 @@ class DragControllerTest {
         controller.register("remove", RemoveZone(Rect(0f, 0f, 500f, 100f)))
         controller.register("page-0", GridZone(Rect(0f, 0f, 500f, 600f), page = 0, columns = 5, rows = 6))
         startAt(DragSource.DRAWER, 250f, 50f)
-        assertEquals(DropResult.OnCell(DropTarget(Container.DESKTOP, 0, Cell(2, 0))), controller.resolve())
+        assertEquals(DropResult.OnCell(DropTarget(Container.DESKTOP, 0, Cell(2, 0)), center = true), controller.resolve())
     }
 
     @Test
@@ -111,8 +111,82 @@ class DragControllerTest {
         startAt(DragSource.DRAWER, 50f, 50f)
         val (subject, result) = controller.end()!!
         assertEquals(ItemContent.App(app), subject.content)
-        assertEquals(DropResult.OnCell(DropTarget(Container.DESKTOP, 0, Cell(0, 0))), result)
+        assertEquals(DropResult.OnCell(DropTarget(Container.DESKTOP, 0, Cell(0, 0)), center = true), result)
         assertFalse(controller.isDragging)
         assertNull(controller.end())
+    }
+
+    private fun page0() = controller.register("page-0", GridZone(Rect(0f, 0f, 500f, 600f), page = 0, columns = 5, rows = 6))
+    private fun desk(x: Int, y: Int) = DropTarget(Container.DESKTOP, 0, Cell(x, y))
+    private fun folderZone() = controller.register(
+        "folder",
+        FolderZone(bounds = Rect(50f, 100f, 450f, 400f), grid = Rect(50f, 150f, 450f, 350f), folderId = 9, columns = 4, count = 6),
+    )
+
+    @Test
+    fun resolve_offCenterIsNotCenter() {
+        page0()
+        startAt(DragSource.DRAWER, 210f, 310f)
+        assertEquals(DropResult.OnCell(desk(2, 3), center = false), controller.resolve())
+    }
+
+    @Test
+    fun resolve_centerZoneEdges() {
+        page0()
+        startAt(DragSource.DRAWER, 225f, 325f)
+        assertEquals(DropResult.OnCell(desk(2, 3), center = true), controller.resolve())
+        controller.move(Offset(224f, 350f))
+        assertEquals(DropResult.OnCell(desk(2, 3), center = false), controller.resolve())
+    }
+
+    @Test
+    fun resolve_dockCenter() {
+        controller.register("dock", DockZone(Rect(0f, 700f, 500f, 800f), slots = 5))
+        startAt(DragSource.DRAWER, 450f, 750f)
+        assertEquals(DropResult.OnCell(DropTarget(Container.DOCK, 0, Cell(4, 0)), center = true), controller.resolve())
+        controller.move(Offset(410f, 750f))
+        assertEquals(DropResult.OnCell(DropTarget(Container.DOCK, 0, Cell(4, 0)), center = false), controller.resolve())
+    }
+
+    @Test
+    fun resolve_folderZoneWinsOverGrid() {
+        page0()
+        folderZone()
+        startAt(DragSource.FOLDER, 260f, 260f)
+        assertEquals(DropResult.InFolder(9, 5), controller.resolve())
+        controller.move(Offset(60f, 160f))
+        assertEquals(DropResult.InFolder(9, 0), controller.resolve())
+        controller.move(Offset(60f, 120f))
+        assertEquals(DropResult.InFolder(9, 0), controller.resolve())
+        controller.move(Offset(160f, 160f))
+        assertEquals(DropResult.InFolder(9, 1), controller.resolve())
+    }
+
+    @Test
+    fun resolve_outsideFolderFallsThrough() {
+        page0()
+        folderZone()
+        startAt(DragSource.FOLDER, 20f, 50f)
+        assertEquals(DropResult.OnCell(desk(0, 0), center = false), controller.resolve())
+    }
+
+    @Test
+    fun resolve_removeZoneForFolderSource() {
+        controller.register("remove", RemoveZone(Rect(0f, 0f, 500f, 100f)))
+        page0()
+        startAt(DragSource.FOLDER, 250f, 50f)
+        assertEquals(DropResult.Remove, controller.resolve())
+    }
+
+    @Test
+    fun hoverTarget_onlyWhenCenter() {
+        page0()
+        assertNull(controller.hoverTarget)
+        startAt(DragSource.HOME, 250f, 350f)
+        assertEquals(desk(2, 3), controller.hoverTarget)
+        controller.move(Offset(210f, 310f))
+        assertNull(controller.hoverTarget)
+        controller.cancel()
+        assertNull(controller.hoverTarget)
     }
 }
