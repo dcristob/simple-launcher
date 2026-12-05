@@ -15,7 +15,9 @@ Simple Launcher exists because a long-time favourite launcher was sold and start
 | Folders with swipe gestures (swipe up to launch, cover mode) | ✅ Milestone 3 |
 | Global gestures (double-tap to lock, swipe up/down, two-finger swipes, pinch, Home) | ✅ Milestone 4 |
 | Widgets: picker with previews, drag, resize, "tap to set up" placeholders | ✅ Milestone 5 |
-| Icon packs, label, dock, drawer and folder styling | 🚧 Milestone 6 |
+| Icon packs (ADW/Nova), icon shape and size, per-app icons and names | ✅ Milestone 6a |
+| Label styles for home, dock, drawer and folders; hidden apps | ✅ Milestone 6a |
+| Grid size, dock, drawer, folder and theme styling | 🚧 Milestone 6b |
 | Backup & restore | 🚧 Milestone 7 |
 | Import a Nova Launcher backup | 🚧 Milestone 8 |
 
@@ -45,7 +47,7 @@ Then press Home on your phone and pick **Simple Launcher**, or make it the defau
 adb shell cmd role add-role-holder android.app.role.HOME io.github.simplelauncher
 ```
 
-Settings are in the drawer as **Launcher settings**, or long-press an empty spot on the home screen (which also has **Widgets**).
+Settings are in the drawer as **Launcher settings**, or long-press an empty spot on the home screen (which also has **Widgets**). Long-press any app and choose **Edit** to rename it or change its icon.
 
 To go back to your previous launcher, choose it in *Settings → Apps → Default apps → Home app*.
 
