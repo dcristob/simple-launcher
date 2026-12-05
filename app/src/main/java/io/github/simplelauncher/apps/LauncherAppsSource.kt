@@ -1,0 +1,68 @@
+package io.github.simplelauncher.apps
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.LauncherApps
+import android.os.UserHandle
+import android.os.UserManager
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+
+/** [AppSource] backed by [LauncherApps], covering every user profile (personal and work). */
+class LauncherAppsSource(private val context: Context) : AppSource {
+
+    private val launcherApps = context.getSystemService(LauncherApps::class.java)
+    private val userManager = context.getSystemService(UserManager::class.java)
+
+    override fun loadApps(): List<AppInfo> =
+        userManager.userProfiles.flatMap { user ->
+            val serial = userManager.getSerialNumberForUser(user)
+            launcherApps.getActivityList(null, user).map { info ->
+                AppInfo(
+                    key = AppKey(info.componentName.packageName, info.componentName.className, serial),
+                    label = info.label.toString(),
+                )
+            }
+        }
+
+    override fun changes(): Flow<String?> = callbackFlow {
+        val callback = object : LauncherApps.Callback() {
+            override fun onPackageAdded(packageName: String, user: UserHandle) { trySend(packageName) }
+            override fun onPackageRemoved(packageName: String, user: UserHandle) { trySend(packageName) }
+            override fun onPackageChanged(packageName: String, user: UserHandle) { trySend(packageName) }
+            override fun onPackagesAvailable(packageNames: Array<String>, user: UserHandle, replacing: Boolean) {
+                packageNames.forEach { trySend(it) }
+            }
+            override fun onPackagesUnavailable(packageNames: Array<String>, user: UserHandle, replacing: Boolean) {
+                packageNames.forEach { trySend(it) }
+            }
+            override fun onPackagesSuspended(packageNames: Array<String>, user: UserHandle) {
+                packageNames.forEach { trySend(it) }
+            }
+            override fun onPackagesUnsuspended(packageNames: Array<String>, user: UserHandle) {
+                packageNames.forEach { trySend(it) }
+            }
+        }
+        launcherApps.registerCallback(callback)
+
+        val profileReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) { trySend(null) }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE)
+            addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)
+            addAction(Intent.ACTION_MANAGED_PROFILE_ADDED)
+            addAction(Intent.ACTION_MANAGED_PROFILE_REMOVED)
+        }
+        ContextCompat.registerReceiver(context, profileReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+
+        awaitClose {
+            launcherApps.unregisterCallback(callback)
+            context.unregisterReceiver(profileReceiver)
+        }
+    }
+}
