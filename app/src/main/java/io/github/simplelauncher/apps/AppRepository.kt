@@ -6,7 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
@@ -19,6 +19,12 @@ class AppRepository(
 ) {
     val apps: StateFlow<List<AppInfo>> =
         merge(flowOf(null), source.changes())
-            .map { withContext(ioDispatcher) { AppSearch.sortAlphabetically(source.loadApps()) } }
+            // A failed load (e.g. a profile vanishing mid-query) keeps the last good list instead of
+            // killing the flow; the next change event reloads normally.
+            .mapNotNull {
+                withContext(ioDispatcher) {
+                    runCatching { AppSearch.sortAlphabetically(source.loadApps()) }.getOrNull()
+                }
+            }
             .stateIn(scope, SharingStarted.Eagerly, emptyList())
 }

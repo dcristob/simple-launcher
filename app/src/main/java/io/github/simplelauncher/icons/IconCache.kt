@@ -5,15 +5,14 @@ import android.content.Intent
 import android.content.pm.LauncherApps
 import android.graphics.Bitmap
 import android.os.UserManager
-import androidx.collection.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toBitmap
 import io.github.simplelauncher.apps.AppKey
 import io.github.simplelauncher.apps.component
 import io.github.simplelauncher.apps.userFor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 
 /** Loads app icons (badged for work profile) once and keeps them in memory. */
@@ -22,31 +21,31 @@ class IconCache(context: Context, private val launcherApps: LauncherApps) {
     private val userManager = context.getSystemService(UserManager::class.java)
     private val iconSizePx = (context.resources.displayMetrics.density * ICON_SIZE_DP).toInt()
 
-    private val cache = object : LruCache<AppKey, Bitmap>((Runtime.getRuntime().maxMemory() / 1024 / 8).toInt()) {
-        override fun sizeOf(key: AppKey, value: Bitmap): Int = value.allocationByteCount / 1024
-    }
+    private val store = IconStore<ImageBitmap>(
+        maxSize = (Runtime.getRuntime().maxMemory() / 1024 / 8).toInt(),
+        sizeOf = { it.width * it.height * 4 / 1024 },
+        load = { key -> withContext(Dispatchers.Default) { load(key)?.asImageBitmap() } },
+    )
 
-    suspend fun get(key: AppKey): ImageBitmap {
-        cache[key]?.let { return it.asImageBitmap() }
-        val bitmap = withContext(Dispatchers.Default) { load(key) }
-        cache.put(key, bitmap)
-        return bitmap.asImageBitmap()
-    }
+    /** Bumps whenever icons are invalidated; include it in UI keys to refresh visible icons. */
+    val version: StateFlow<Int> get() = store.version
 
-    fun invalidate(packageName: String) {
-        cache.snapshot().keys.filter { it.packageName == packageName }.forEach { cache.remove(it) }
-    }
+    /** The cached icon, if any, without loading. Lets tiles render their first frame with an icon. */
+    fun peek(key: AppKey): ImageBitmap? = store.peek(key)
 
-    fun clear() = cache.evictAll()
+    /** The app's icon, or null if the app can't be resolved right now (never cached). */
+    suspend fun get(key: AppKey): ImageBitmap? = store.get(key)
 
-    private fun load(key: AppKey): Bitmap {
-        val user = userManager.userFor(key) ?: return blank()
+    fun invalidate(packageName: String) = store.invalidate(packageName)
+
+    fun clear() = store.clear()
+
+    private fun load(key: AppKey): Bitmap? {
+        val user = userManager.userFor(key) ?: return null
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(key.component)
-        val info = runCatching { launcherApps.resolveActivity(intent, user) }.getOrNull() ?: return blank()
+        val info = runCatching { launcherApps.resolveActivity(intent, user) }.getOrNull() ?: return null
         return info.getBadgedIcon(0).toBitmap(iconSizePx, iconSizePx)
     }
-
-    private fun blank(): Bitmap = createBitmap(iconSizePx, iconSizePx)
 
     private companion object {
         /** Rendered a bit larger than displayed so icons stay crisp when the size setting grows. */

@@ -58,6 +58,8 @@ class HomeActivity : ComponentActivity() {
                     onDispose { removeOnNewIntentListener(listener) }
                 }
                 BackHandler(enabled = drawerOpen) { closeDrawer() }
+                // Back on the home screen does nothing; otherwise Android 9-11 finishes and recreates us.
+                BackHandler(enabled = !drawerOpen) { }
 
                 // Over the wallpaper the bars need light icons; over the drawer they follow the theme.
                 val dark = isSystemInDarkTheme()

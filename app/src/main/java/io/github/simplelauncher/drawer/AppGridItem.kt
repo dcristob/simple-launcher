@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -21,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -42,7 +42,10 @@ fun AppGridItem(
     onLaunched: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val icon by produceState<ImageBitmap?>(null, app.key) { value = iconCache.get(app.key) }
+    val iconVersion by iconCache.version.collectAsState()
+    val icon by produceState(iconCache.peek(app.key), app.key, iconVersion) {
+        iconCache.get(app.key)?.let { value = it }
+    }
     var bounds by remember { mutableStateOf<Rect?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current

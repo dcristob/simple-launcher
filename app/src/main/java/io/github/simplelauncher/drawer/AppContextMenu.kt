@@ -11,12 +11,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.core.graphics.drawable.toBitmap
+import android.content.pm.ShortcutInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import io.github.simplelauncher.R
 import io.github.simplelauncher.apps.AppInfo
 import io.github.simplelauncher.launch.AppActions
@@ -31,12 +36,21 @@ fun AppContextMenu(
     onActionDone: () -> Unit,
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        if (!expanded) return@DropdownMenu
-        val shortcuts = remember(app.key) { actions.shortcuts(app.key) }
-        val canUninstall = remember(app.key) { actions.canUninstall(app.key) }
+        // Shortcut and package queries are binder calls: load them off the main thread.
+        val details by produceState<MenuDetails?>(null, app.key) {
+            value = withContext(Dispatchers.IO) {
+                MenuDetails(
+                    shortcuts = actions.shortcuts(app.key).map { s ->
+                        s to actions.shortcutIcon(s)?.toBitmap()?.asImageBitmap()
+                    },
+                    canUninstall = actions.canUninstall(app.key),
+                )
+            }
+        }
+        val shortcuts = details?.shortcuts.orEmpty()
+        val canUninstall = details?.canUninstall == true
 
-        shortcuts.forEach { shortcut ->
-            val icon = remember(shortcut.id) { actions.shortcutIcon(shortcut)?.toBitmap()?.asImageBitmap() }
+        shortcuts.forEach { (shortcut, icon) ->
             DropdownMenuItem(
                 text = { Text((shortcut.shortLabel ?: shortcut.longLabel ?: "").toString()) },
                 leadingIcon = icon?.let { { Image(it, contentDescription = null, modifier = Modifier.size(24.dp)) } },
@@ -69,3 +83,8 @@ fun AppContextMenu(
         }
     }
 }
+
+private class MenuDetails(
+    val shortcuts: List<Pair<ShortcutInfo, ImageBitmap?>>,
+    val canUninstall: Boolean,
+)

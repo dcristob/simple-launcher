@@ -36,8 +36,10 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 Then press Home on your phone and pick **Simple Launcher**, or make it the default directly:
 
 ```sh
-adb shell cmd package set-home-activity io.github.simplelauncher/.home.HomeActivity
+adb shell cmd role add-role-holder android.app.role.HOME io.github.simplelauncher
 ```
+
+To go back to your previous launcher, choose it in *Settings → Apps → Default apps → Home app*.
 
 ## Contributing
 
