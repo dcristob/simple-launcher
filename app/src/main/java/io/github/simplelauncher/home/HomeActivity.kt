@@ -37,6 +37,7 @@ import androidx.core.util.Consumer
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.simplelauncher.R
+import io.github.simplelauncher.edit.FolderIconActivity
 import io.github.simplelauncher.ui.LocalAppearance
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.scaleIn
@@ -532,6 +533,14 @@ class HomeActivity : ComponentActivity() {
                                     onSave = { name, swipe, cover ->
                                         homeViewModel.updateFolder(id, name, swipe, cover)
                                         editingFolder = null
+                                    },
+                                    onPickIconPack = { startActivity(FolderIconActivity.intent(this@HomeActivity, id, image = false)) },
+                                    onPickIconImage = { startActivity(FolderIconActivity.intent(this@HomeActivity, id, image = true)) },
+                                    onResetIcon = {
+                                        container.appScope.launch {
+                                            val replaced = container.layoutRepository.setFolderIcon(id, null) ?: return@launch
+                                            withContext(Dispatchers.IO) { container.iconFiles.delete(replaced) }
+                                        }
                                     },
                                 )
                             }

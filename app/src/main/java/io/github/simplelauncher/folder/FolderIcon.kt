@@ -19,6 +19,10 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import io.github.simplelauncher.settings.FolderPreview
+import io.github.simplelauncher.icons.IconCache
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -157,23 +161,47 @@ fun FolderIcon(
 fun folderTitle(folder: ItemContent.Folder): String =
     folder.name.ifBlank { stringResource(R.string.folder_default_name) }
 
-/** The folder's picture: a 2×2 preview of its first 4 apps, or the cover app's icon in cover mode. */
+/**
+ * The folder's picture: its custom icon; else the cover app's icon in cover mode; else a preview of
+ * its first apps, as a 2×2 grid or a diagonal stack (Folders settings). A custom icon that can't be
+ * loaded draws the preview instead.
+ */
 @Composable
 fun FolderPicture(folder: ItemContent.Folder, size: Dp) {
     val cache = appContainer().iconCache
+    folder.icon?.let { custom ->
+        val image by rememberAppIcon(IconCache.folderKey(custom), cache)
+        image?.let {
+            Image(it, contentDescription = null, modifier = Modifier.size(size).testTag(CUSTOM_ICON_TAG))
+            return
+        }
+    }
     val cover = FolderGestures.coverIcon(folder)
     if (cover != null) {
         AppIconImage(cover, size)
         return
     }
-    val mini = size * PREVIEW_ICON_FRACTION
-    val apps = folder.entries.take(4).map { it.app }
+    val apps = folder.entries.map { it.app }
     Box(Modifier.size(size).background(FOLDER_BACKGROUND, CircleShape), contentAlignment = Alignment.Center) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            apps.chunked(2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    row.forEach { AppIconImage(it, mini) }
-                    if (row.size == 1) Spacer(Modifier.size(mini))
+        when (LocalAppearance.current.folders.preview) {
+            FolderPreview.GRID -> {
+                val mini = size * PREVIEW_ICON_FRACTION
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    apps.take(4).chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            row.forEach { AppIconImage(it, mini, Modifier.testTag(PREVIEW_ICON_TAG)) }
+                            if (row.size == 1) Spacer(Modifier.size(mini))
+                        }
+                    }
+                }
+            }
+            FolderPreview.STACKED -> {
+                // The first app in front, the next two behind it, up and to the left (Nova's "Stack").
+                val mini = size * STACK_ICON_FRACTION
+                val shown = apps.take(3)
+                shown.indices.reversed().forEach { i ->
+                    val shift = size * STACK_STEP_FRACTION * (i - (shown.size - 1) / 2f)
+                    AppIconImage(shown[i], mini, Modifier.offset(x = -shift, y = -shift).testTag(PREVIEW_ICON_TAG))
                 }
             }
         }
@@ -181,10 +209,16 @@ fun FolderPicture(folder: ItemContent.Folder, size: Dp) {
 }
 
 @Composable
-private fun AppIconImage(app: AppKey, size: Dp) {
+private fun AppIconImage(app: AppKey, size: Dp, modifier: Modifier = Modifier) {
     val icon by rememberAppIcon(app, appContainer().iconCache)
-    Box(Modifier.size(size)) { icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(size)) } }
+    Box(modifier.size(size)) { icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(size)) } }
 }
+
+/** Test tags of a folder's preview icons and of its custom icon. */
+const val PREVIEW_ICON_TAG = "folder_preview_icon"
+const val CUSTOM_ICON_TAG = "folder_custom_icon"
+private const val STACK_ICON_FRACTION = 0.55f
+private const val STACK_STEP_FRACTION = 0.14f
 
 /** The circle drawn behind an icon that a dragged app would merge with. */
 @Composable

@@ -36,7 +36,8 @@ class IconCacheTest {
         var drawables = mutableMapOf<Pair<String, String>, Drawable?>()
         val invalidated = mutableListOf<String>()
         override fun filter(packageName: String) = filters[packageName]
-        override fun drawable(packageName: String, name: String) = drawables[packageName to name]
+        var drawableCalls = 0
+        override fun drawable(packageName: String, name: String) = drawables[packageName to name].also { drawableCalls++ }
         override fun invalidate(packageName: String) {
             invalidated += packageName
         }
@@ -140,6 +141,25 @@ class IconCacheTest {
         assertEquals(listOf(work, image, plain), system.badged)
         assertEquals(setOf(plain), system.loads.keys)
         dir.deleteRecursively()
+    }
+
+    @Test fun folderIconCachedOnce() = runTest {
+        packs.drawables["g" to "f"] = ColorDrawable(Color.GREEN)
+        packs.drawables["g" to "h"] = ColorDrawable(Color.BLUE)
+        val cache = cache()
+        assertNotNull(cache.get(IconCache.folderKey(IconOverride.Pack("g", "f"))))
+        assertNotNull(cache.get(IconCache.folderKey(IconOverride.Pack("g", "f"))))
+        assertEquals(1, packs.drawableCalls)
+        assertNotNull(cache.get(IconCache.folderKey(IconOverride.Pack("g", "h"))))
+        assertEquals(2, packs.drawableCalls)
+        assertTrue(system.loads.isEmpty())
+        assertTrue(system.badged.isEmpty())
+    }
+
+    @Test fun brokenFolderIconIsNull() = runTest {
+        val cache = cache()
+        assertEquals(null, cache.get(IconCache.folderKey(IconOverride.Pack("g", "missing"))))
+        assertTrue(system.loads.isEmpty())
     }
 
     @Test fun missingDrawableFallsThrough() = runTest {

@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import io.github.simplelauncher.settings.FolderStyle
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -174,7 +175,7 @@ fun FolderPanel(
                 .heightIn(max = maxPanelHeight)
                 .onSizeChanged { panelHeight = it.height }
                 .onGloballyPositioned { panelBounds = it.boundsInWindow() }
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(24.dp))
+                .background(folderPanelColor(LocalAppearance.current.folders, MaterialTheme.colorScheme.surfaceContainerHigh), RoundedCornerShape(24.dp))
                 // Taps on the panel itself must not reach the scrim.
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(vertical = 12.dp),
@@ -280,3 +281,7 @@ private fun FolderEntryIcon(
         }
     }
 }
+
+/** The open folder's background: the Folders setting's colour (or the theme's), at its opacity. */
+fun folderPanelColor(style: FolderStyle, themeColor: Color): Color =
+    (style.color?.let { Color(it or 0xFF000000) } ?: themeColor).let { it.copy(alpha = it.alpha * style.opacity / 100f) }

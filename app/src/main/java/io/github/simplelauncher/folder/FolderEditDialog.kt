@@ -16,6 +16,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.remember
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -46,12 +50,17 @@ fun FolderEditDialog(
     labels: Map<AppKey, AppInfo>,
     onDismiss: () -> Unit,
     onSave: (name: String, swipe: SwipeAction, coverMode: Boolean) -> Unit,
+    /** The folder's custom icon choices; each applies at once, like the app Edit screen. */
+    onPickIconPack: () -> Unit = {},
+    onPickIconImage: () -> Unit = {},
+    onResetIcon: () -> Unit = {},
 ) {
     // Saveable, so rotating with the dialog open keeps the edits.
     var name by rememberSaveable { mutableStateOf(folder.name) }
     var swipe by rememberSaveable(stateSaver = SwipeState.Saver) { mutableStateOf(folder.swipe) }
     var cover by rememberSaveable { mutableStateOf(folder.coverMode) }
     var pickingAction by rememberSaveable { mutableStateOf(false) }
+    var iconMenu by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -66,7 +75,33 @@ fun FolderEditDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(16.dp))
+                Box {
+                    TextButton(onClick = { iconMenu = true }) { Text(stringResource(R.string.folder_icon)) }
+                    DropdownMenu(expanded = iconMenu, onDismissRequest = { iconMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.edit_icon_pack)) },
+                            onClick = {
+                                iconMenu = false
+                                onPickIconPack()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.edit_icon_image)) },
+                            onClick = {
+                                iconMenu = false
+                                onPickIconImage()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.edit_icon_reset)) },
+                            onClick = {
+                                iconMenu = false
+                                onResetIcon()
+                            },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.folder_swipe_up), style = MaterialTheme.typography.titleSmall)
                 Column(
                     Modifier

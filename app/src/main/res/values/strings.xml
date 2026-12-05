@@ -69,6 +69,7 @@
     <string name="edit_title">Edit</string>
     <string name="edit_name">Name</string>
     <string name="edit_change_icon">Change icon</string>
+    <string name="folder_icon">Icon…</string>
     <string name="edit_icon_pack">Icon pack…</string>
     <string name="edit_icon_image">Image…</string>
     <string name="edit_icon_reset">Reset</string>

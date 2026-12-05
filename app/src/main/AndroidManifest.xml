@@ -67,6 +67,11 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".edit.FolderIconActivity"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+
         <service
             android:name=".system.LauncherAccessibilityService"
             android:exported="true"

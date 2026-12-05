@@ -101,10 +101,13 @@ class IconCache(
             store.clear()
         } else {
             store.invalidate(packageName)
+            // Folder icons may come from any pack: they are few, so they all reload.
+            store.invalidate(FOLDER_PACKAGE)
         }
     }
 
     private suspend fun load(key: AppKey): Bitmap? {
+        if (key.packageName == FOLDER_PACKAGE) return loadFolder(key)
         val s = settings.filterNotNull().first()
         val custom = overrides.filterNotNull().first()[key]
         val size = (density * ICON_SIZE_DP * maxOf(100, s.sizePercent) / 100).toInt().coerceAtLeast(1)
@@ -114,6 +117,17 @@ class IconCache(
             return system.badge(bitmap, key)
         }
         return null
+    }
+
+    /** A folder's custom icon (an image or a pack drawable), shaped like app icons; null if it can't be loaded. */
+    private suspend fun loadFolder(key: AppKey): Bitmap? {
+        val s = settings.filterNotNull().first()
+        val size = (density * ICON_SIZE_DP * maxOf(100, s.sizePercent) / 100).toInt().coerceAtLeast(1)
+        val source = when (val icon = folderOverride(key) ?: return null) {
+            is IconOverride.Image -> IconSource.File(icon.file)
+            is IconOverride.Pack -> IconSource.PackDrawable(icon.packageName, icon.drawable)
+        }
+        return runCatching { render(source, key, size, s, null) }.getOrNull()
     }
 
     private fun render(source: IconSource, key: AppKey, size: Int, s: IconSettings, filter: AppFilter?): Bitmap? = when (source) {
@@ -139,6 +153,31 @@ class IconCache(
     }
 
     companion object {
+        /** The made-up package of folder icon keys (never a real package name: it starts with a NUL). */
+        private const val FOLDER_PACKAGE = "\u0000folder"
+
+        /**
+         * The cache key of a folder's custom [icon]. It is the icon itself, so a new icon is a new key and
+         * nothing needs invalidating (old ones age out), and folders with the same icon share it.
+         */
+        fun folderKey(icon: IconOverride): AppKey = AppKey(
+            FOLDER_PACKAGE,
+            when (icon) {
+                is IconOverride.Pack -> "P\t${icon.packageName}\t${icon.drawable}"
+                is IconOverride.Image -> "F\t${icon.file}"
+            },
+            -1,
+        )
+
+        private fun folderOverride(key: AppKey): IconOverride? {
+            val parts = key.className.split('\t')
+            return when {
+                parts.size == 3 && parts[0] == "P" -> IconOverride.Pack(parts[1], parts[2])
+                parts.size == 2 && parts[0] == "F" -> IconOverride.Image(parts[1])
+                else -> null
+            }
+        }
+
         /** Rendered a bit larger than displayed so icons stay crisp; scaled up with the size setting. */
         const val ICON_SIZE_DP = 64
     }
