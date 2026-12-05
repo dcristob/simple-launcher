@@ -21,6 +21,7 @@ class IconPacks(context: Context) : IconPackSource {
     private val pm = context.packageManager
     private val densityDpi = context.resources.displayMetrics.densityDpi
     private val filters = ConcurrentHashMap<String, AppFilter>()
+    private val locks = ConcurrentHashMap<String, Any>()
 
     /** Packs declaring either standard action, once each, sorted by name. Blocking. */
     fun installed(): List<IconPackInfo> {
@@ -32,9 +33,18 @@ class IconPacks(context: Context) : IconPackSource {
             .sortedWith(compareBy<IconPackInfo, String>(collator) { it.label }.thenBy { it.packageName })
     }
 
-    /** The pack's mappings, or null if it isn't installed. Blocking the first time. */
-    override fun filter(packageName: String): AppFilter? =
-        filters[packageName] ?: loadFilter(packageName)?.also { filters[packageName] = it }
+    /**
+     * The pack's mappings, or null if it isn't installed or can't be read right now. Blocking the
+     * first time. Each pack is parsed by one caller while the others wait (a big pack's file is
+     * several MB), and only a successful read is kept, so a failure is retried later.
+     */
+    override fun filter(packageName: String): AppFilter? {
+        filters[packageName]?.let { return it }
+        val lock = locks.computeIfAbsent(packageName) { Any() }
+        return synchronized(lock) {
+            filters[packageName] ?: loadFilter(packageName)?.also { filters[packageName] = it }
+        }
+    }
 
     override fun invalidate(packageName: String) {
         filters.remove(packageName)
@@ -65,15 +75,15 @@ class IconPacks(context: Context) : IconPackSource {
     private fun resources(packageName: String): Resources? =
         runCatching { pm.getResourcesForApplication(packageName) }.getOrNull()
 
+    /** Null when the file exists but couldn't be read; [AppFilter.EMPTY] when the pack has none. */
     private fun loadFilter(packageName: String): AppFilter? {
         val res = resources(packageName) ?: return null
         val id = res.getIdentifier("appfilter", "xml", packageName)
-        if (id != 0) return runCatching { res.getXml(id).use(IconPackParser::parseAppFilter) }.getOrNull() ?: AppFilter.EMPTY
+        if (id != 0) return runCatching { res.getXml(id).use(IconPackParser::parseAppFilter) }.getOrNull()
+        val stream = runCatching { res.assets.open("appfilter.xml") }.getOrNull() ?: return AppFilter.EMPTY
         return runCatching {
-            res.assets.open("appfilter.xml").use { stream ->
-                IconPackParser.parseAppFilter(Xml.newPullParser().apply { setInput(stream, null) })
-            }
-        }.getOrNull() ?: AppFilter.EMPTY
+            stream.use { IconPackParser.parseAppFilter(Xml.newPullParser().apply { setInput(it, null) }) }
+        }.getOrNull()
     }
 
     private companion object {

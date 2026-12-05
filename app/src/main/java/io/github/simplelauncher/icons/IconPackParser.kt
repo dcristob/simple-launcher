@@ -24,7 +24,22 @@ data class AppFilter(
 /** Reads the ADW/Nova icon pack XML files. Never throws: a broken file gives what was read before the error. */
 object IconPackParser {
 
-    private val COMPONENT = Regex("""^ComponentInfo\{([^/{}]+)/([^/{}]+)}$""")
+    private const val PREFIX = "ComponentInfo{"
+
+    /**
+     * "ComponentInfo{pkg/cls}" as (pkg, cls), or null. Plain string handling, not a regex: Android's
+     * ICU regex engine and the JVM's disagree on unescaped braces, and this runs 50 000 times per pack.
+     */
+    fun parseComponent(value: String): Pair<String, String>? {
+        if (!value.startsWith(PREFIX) || !value.endsWith("}")) return null
+        val inner = value.substring(PREFIX.length, value.length - 1)
+        val slash = inner.indexOf('/')
+        if (slash <= 0 || slash == inner.length - 1) return null
+        val pkg = inner.substring(0, slash)
+        val cls = inner.substring(slash + 1)
+        if (cls.contains('/') || inner.any { it == '{' || it == '}' }) return null
+        return pkg to cls
+    }
 
     fun parseAppFilter(parser: XmlPullParser): AppFilter {
         val icons = LinkedHashMap<String, String>()
@@ -36,9 +51,9 @@ object IconPackParser {
             when (tag) {
                 "item" -> {
                     val drawable = parser.attr("drawable")
-                    val m = parser.attr("component")?.trim()?.let(COMPONENT::matchEntire)
-                    if (drawable != null && m != null) {
-                        val (pkg, cls) = m.destructured
+                    val component = parser.attr("component")?.let(::parseComponent)
+                    if (drawable != null && component != null) {
+                        val (pkg, cls) = component
                         val fullClass = if (cls.startsWith(".")) pkg + cls else cls
                         icons.putIfAbsent("$pkg/$fullClass", drawable)
                     }

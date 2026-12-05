@@ -82,4 +82,21 @@ class IconPackParserTest {
         assertEquals(5_000, f.icons.size)
         assertTrue("took $ms ms", ms < 1_000)
     }
+
+    @Test fun componentParsedWithoutRegex() {
+        assertEquals("com.a" to "com.a.Main", IconPackParser.parseComponent("ComponentInfo{com.a/com.a.Main}"))
+        assertNull(IconPackParser.parseComponent("ComponentInfo{com.a/}"))
+        assertNull(IconPackParser.parseComponent("ComponentInfo{/x}"))
+        assertNull(IconPackParser.parseComponent("ComponentInfo{a/b/c}"))
+        assertNull(IconPackParser.parseComponent("ComponentInfo{a{/b}"))
+        assertNull(IconPackParser.parseComponent("com.a/com.a.Main"))
+    }
+
+    /** Android's regex engine (ICU) rejects patterns the JVM accepts, so the parser must not use one. */
+    @Test fun parserHasNoRegex() {
+        val regexFields = IconPackParser::class.java.declaredFields.filter {
+            it.type == Regex::class.java || it.type == java.util.regex.Pattern::class.java
+        }
+        assertEquals(emptyList<String>(), regexFields.map { it.name })
+    }
 }
