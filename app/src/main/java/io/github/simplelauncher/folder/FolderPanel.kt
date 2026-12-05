@@ -68,6 +68,7 @@ import io.github.simplelauncher.drag.DropResult
 import io.github.simplelauncher.drag.FolderZone
 import io.github.simplelauncher.drag.LocalDragController
 import io.github.simplelauncher.icons.rememberAppIcon
+import io.github.simplelauncher.layout.Container
 import io.github.simplelauncher.layout.FolderEntry
 import io.github.simplelauncher.layout.FolderOrder
 import io.github.simplelauncher.layout.HomeItem
@@ -153,7 +154,8 @@ fun FolderPanel(
         }
         val margin = with(density) { EDGE_MARGIN.toPx() }
         val minTop = WindowInsets.statusBars.getTop(density) + with(density) { REMOVE_BAR_HEIGHT.toPx() } + margin
-        val maxBottom = with(density) { maxHeight.toPx() } - WindowInsets.navigationBars.getBottom(density) - margin
+        val screenBottom = with(density) { maxHeight.toPx() } - WindowInsets.navigationBars.getBottom(density) - margin
+        val maxBottom = panelBottomLimit(anchor.top - margin, screenBottom, aboveAnchor = item.container == Container.DOCK)
         val top = panelTop(anchor.center.y, panelHeight.toFloat(), minTop, maxBottom)
         val maxPanelHeight = with(density) { (maxBottom - minTop).coerceAtLeast(0f).toDp() }
 
