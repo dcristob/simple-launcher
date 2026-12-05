@@ -31,7 +31,9 @@ import io.github.simplelauncher.widget.PendingWidget
 import io.github.simplelauncher.widget.WidgetAddFlow
 import io.github.simplelauncher.widget.WidgetBinder
 import io.github.simplelauncher.widget.WidgetSpec
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -60,16 +62,22 @@ class HomeViewModel(
 
     fun onConfigureResult(ok: Boolean): AddStep = track { addFlow.onConfigureResult(ok) }
 
-    /** Puts the bound widget in the layout; false (its ID freed) if there is no room or its row is gone. */
-    suspend fun place(p: PendingWidget): Boolean {
+    /**
+     * Puts the bound widget in the layout; false (its ID freed) if there is no room or its row is gone.
+     * Not cancellable: storing the widget and clearing "pending" happen together, or a stored widget
+     * would stay pending and the next add would free its ID.
+     */
+    suspend fun place(p: PendingWidget): Boolean = withContext(NonCancellable) {
         val widget = NewWidget(p.provider, p.appWidgetId, p.span)
-        val ok = when (val t = p.target) {
-            is AddTarget.Drop -> layout.addWidget(widget, t.target, t.target.page)
-            is AddTarget.FirstFree -> layout.addWidget(widget, null, t.page)
-            is AddTarget.Existing -> layout.setWidgetId(t.rowId, p.appWidgetId)
-        }
+        val ok = runCatching {
+            when (val t = p.target) {
+                is AddTarget.Drop -> layout.addWidget(widget, t.target, t.target.page)
+                is AddTarget.FirstFree -> layout.addWidget(widget, null, t.page)
+                is AddTarget.Existing -> layout.setWidgetId(t.rowId, p.appWidgetId)
+            }
+        }.getOrDefault(false)
         track { addFlow.onPlaced(ok) }
-        return ok
+        ok
     }
 
     private fun <T> track(block: () -> T): T = try {

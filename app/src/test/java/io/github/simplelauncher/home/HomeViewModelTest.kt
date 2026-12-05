@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -232,5 +233,26 @@ class HomeViewModelTest {
         org.junit.Assert.assertFalse(vm.place((step as io.github.simplelauncher.widget.AddStep.Place).pending))
         assertEquals(listOf(100), binder.deleted)
         assertEquals(null, vm.pendingWidgetId.value)
+    }
+
+    /**
+     * Placing must finish even if the activity goes away mid-way (its scope is cancelled): a widget
+     * stored in the layout but still "pending" would have its ID freed by the next add.
+     */
+    @Test
+    fun cancelledPlaceStillCompletes() = runTest {
+        val vm = HomeViewModel(repo, apps, androidx.lifecycle.SavedStateHandle(), binder)
+        val step = vm.startWidget(spec(), span2, io.github.simplelauncher.widget.AddTarget.FirstFree(0))
+        val pending = (step as io.github.simplelauncher.widget.AddStep.Place).pending
+        val job = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { vm.place(pending) }
+        job.cancel()
+        job.join()
+        val placed = kotlinx.coroutines.withContext(Dispatchers.Default) {
+            kotlinx.coroutines.withTimeoutOrNull(5_000) { repo.items.first { it.isNotEmpty() } }
+        }
+        org.junit.Assert.assertNotNull("the widget was placed", placed)
+        assertEquals(null, vm.pendingWidgetId.value)
+        vm.startWidget(spec(), span2, io.github.simplelauncher.widget.AddTarget.FirstFree(0))
+        org.junit.Assert.assertFalse(100 in binder.deleted)
     }
 }
