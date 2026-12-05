@@ -70,6 +70,24 @@ import io.github.simplelauncher.LauncherApplication
 import io.github.simplelauncher.widget.LocalWidgetViews
 import io.github.simplelauncher.widget.WidgetJanitor
 import io.github.simplelauncher.widget.WidgetViewCache
+import androidx.activity.result.contract.ActivityResultContracts
+import io.github.simplelauncher.layout.GridLogic
+import io.github.simplelauncher.layout.HomeItem
+import io.github.simplelauncher.layout.LayoutConfig
+import io.github.simplelauncher.layout.DropPlan
+import io.github.simplelauncher.layout.Span
+import io.github.simplelauncher.layout.span
+import io.github.simplelauncher.widget.AddStep
+import io.github.simplelauncher.widget.AddTarget
+import io.github.simplelauncher.widget.PickerWidget
+import io.github.simplelauncher.widget.WidgetCatalog
+import io.github.simplelauncher.widget.WidgetGroup
+import io.github.simplelauncher.widget.WidgetPicker
+import io.github.simplelauncher.widget.WidgetSpec
+import io.github.simplelauncher.widget.CellSize
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 class HomeActivity : ComponentActivity() {
@@ -91,7 +109,65 @@ class HomeActivity : ComponentActivity() {
     }
 
     /** The host ID of the widget being added, which the janitor must not free. */
-    private fun pendingWidgetId(): Int? = null
+    private fun pendingWidgetId(): Int? = homeViewModel.pendingWidgetId.value
+
+    /** The system's "allow this app to create widgets?" dialog. */
+    private val bindWidget = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        runWidgetStep(homeViewModel.onBindResult(result.resultCode == RESULT_OK))
+    }
+
+    /** Starts adding [spec] at [target]: bind, maybe configure, then place. */
+    private fun addWidget(spec: WidgetSpec, span: Span, target: AddTarget) {
+        val step = runCatching { homeViewModel.startWidget(spec, span, target) }.getOrElse {
+            Toast.makeText(this, R.string.widget_add_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        runWidgetStep(step)
+    }
+
+    private fun runWidgetStep(step: AddStep) {
+        when (step) {
+            is AddStep.LaunchBind -> runCatching { bindWidget.launch(container.widgets.bindIntent(step.appWidgetId, step.provider)) }
+                .onFailure { runWidgetStep(homeViewModel.onBindResult(false)) }
+            is AddStep.LaunchConfigure ->
+                if (!container.widgets.startConfigure(this, step.appWidgetId, REQUEST_CONFIGURE_WIDGET)) {
+                    runWidgetStep(homeViewModel.onConfigureResult(false))
+                }
+            is AddStep.Place -> lifecycleScope.launch {
+                if (!homeViewModel.place(step.pending)) {
+                    val message = if (step.pending.target is AddTarget.Existing) R.string.widget_add_failed else R.string.drop_no_room
+                    Toast.makeText(this@HomeActivity, message, Toast.LENGTH_SHORT).show()
+                }
+            }
+            AddStep.Done -> Unit
+        }
+    }
+
+    /** The widget configuration screen's result (started by the widget host, so not an ActivityResult API). */
+    @Deprecated("Only for the widget configuration request")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == REQUEST_CONFIGURE_WIDGET) {
+            runWidgetStep(homeViewModel.onConfigureResult(resultCode == RESULT_OK))
+        } else {
+            super.onActivityResult(requestCode, resultCode, data)
+        }
+    }
+
+    /** "Tap to set up": bind (and configure) a placeholder again, keeping its place and size. */
+    private fun setUpWidget(item: HomeItem) {
+        val widget = item.content as? ItemContent.Widget ?: return
+        lifecycleScope.launch {
+            val spec = withContext(Dispatchers.IO) {
+                container.widgets.providerInfo(widget.provider)?.let { container.widgets.toSpec(it, widget.provider.userSerial) }
+            }
+            if (spec == null) {
+                Toast.makeText(this@HomeActivity, R.string.widget_add_failed, Toast.LENGTH_SHORT).show()
+            } else {
+                addWidget(spec, item.span, AddTarget.Existing(item.id))
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -124,6 +200,42 @@ class HomeActivity : ComponentActivity() {
                 var editingFolder by rememberSaveable { mutableStateOf<Long?>(null) }
                 // The empty-space long-press menu (where it was pressed), and the accessibility explanation.
                 var homeMenu by remember { mutableStateOf<Offset?>(null) }
+                // The widget picker; hidden (still composed) while a widget dragged out of it is held.
+                var pickerOpen by rememberSaveable { mutableStateOf(false) }
+                var pickerHiddenByDrag by remember { mutableStateOf(false) }
+                var pickerDragged by remember { mutableStateOf<PickerWidget?>(null) }
+                val cellSize by container.cellSize.collectAsStateWithLifecycle()
+                val pickerGroups by produceState<List<WidgetGroup>?>(null, pickerOpen, cellSize) {
+                    val cell = cellSize
+                    if (!pickerOpen || cell == null) {
+                        value = null
+                        return@produceState
+                    }
+                    val appList = container.appRepository.apps.value
+                    value = withContext(Dispatchers.IO) {
+                        runCatching {
+                            WidgetCatalog.groups(
+                                specs = container.widgets.specs(),
+                                appLabel = { pkg, user -> appList.firstOrNull { it.key.packageName == pkg && it.key.userSerial == user }?.label },
+                                cell = cell,
+                                columns = LAYOUT.columns,
+                                rows = LAYOUT.rows,
+                            )
+                        }.getOrDefault(emptyList())
+                    }
+                }
+                SideEffect {
+                    homeViewModel.onPickerDrop = { target ->
+                        val w = pickerDragged
+                        val span = w?.spans?.default
+                        when {
+                            w == null || span == null -> Unit
+                            GridLogic.planDrop(items, null, target, LAYOUT, span = span) == DropPlan.Reject ->
+                                Toast.makeText(this@HomeActivity, R.string.drop_no_room, Toast.LENGTH_SHORT).show()
+                            else -> addWidget(w.spec, span, AddTarget.Drop(target))
+                        }
+                    }
+                }
                 var showAccessibilityHelp by rememberSaveable { mutableStateOf(false) }
                 var drawerFocusSearch by remember { mutableStateOf(false) }
                 val bindings by container.gestureBindings.collectAsStateWithLifecycle()
@@ -198,6 +310,12 @@ class HomeActivity : ComponentActivity() {
                     if (!dragController.isDragging && drawerState == DrawerState.DRAGGING_OUT) closeDrawer()
                     // Likewise a folder that an app was dragged out of.
                     if (!dragController.isDragging && openFolder?.hiddenByDrag == true) openFolder = null
+                    // And the widget picker a widget was dragged out of.
+                    if (!dragController.isDragging && pickerHiddenByDrag) {
+                        pickerOpen = false
+                        pickerHiddenByDrag = false
+                        pickerDragged = null
+                    }
                 }
 
                 // Home: close the drawer, or (only when already on home) go back to the first page.
@@ -232,6 +350,7 @@ class HomeActivity : ComponentActivity() {
                 BackHandler(enabled = !drawerOpen) { }
                 // Registered last, so it wins: Back closes an open folder first.
                 BackHandler(enabled = openFolder != null) { openFolder = null }
+                BackHandler(enabled = pickerOpen) { pickerOpen = false }
 
                 // Over the wallpaper the bars need light icons; over the drawer they follow the theme.
                 val dark = isSystemInDarkTheme()
@@ -253,7 +372,8 @@ class HomeActivity : ComponentActivity() {
                             viewModel = homeViewModel,
                             pagerState = pagerState,
                             onHomeTouch = onHomeTouch,
-                            gesturesEnabled = drawerState == DrawerState.CLOSED && openFolder == null && !dialogOpen,
+                            gesturesEnabled = drawerState == DrawerState.CLOSED && openFolder == null && !dialogOpen && !pickerOpen,
+                            onWidgetSetUp = ::setUpWidget,
                             onOpenFolder = { item, anchor -> openFolder = OpenFolder(item.id, anchor) },
                             onEditFolder = { editingFolder = it.id },
                         )
@@ -309,9 +429,34 @@ class HomeActivity : ComponentActivity() {
                                 },
                             )
                         }
+                        AnimatedVisibility(
+                            visible = pickerOpen,
+                            enter = slideInVertically { it } + fadeIn(),
+                            exit = if (pickerHiddenByDrag) ExitTransition.None else slideOutVertically { it } + fadeOut(),
+                        ) {
+                            WidgetPicker(
+                                groups = pickerGroups,
+                                cell = cellSize ?: CellSize(80f, 115f),
+                                onClose = { pickerOpen = false },
+                                onAdd = { w ->
+                                    pickerOpen = false
+                                    addWidget(w.spec, w.spans.default, AddTarget.FirstFree(dragController.currentPage))
+                                },
+                                onDragOut = { w ->
+                                    pickerDragged = w
+                                    pickerHiddenByDrag = true
+                                },
+                                modifier = Modifier.graphicsLayer { alpha = if (pickerHiddenByDrag) 0f else 1f },
+                            )
+                        }
                         // Above the folder panel, so they show while dragging an app out of a folder.
                         homeMenu?.let { at ->
-                            HomeMenu(at, onDismiss = { homeMenu = null }, onSettings = { dispatcher.run(LauncherAction.OpenSettings) })
+                            HomeMenu(
+                                at,
+                                onDismiss = { homeMenu = null },
+                                onSettings = { dispatcher.run(LauncherAction.OpenSettings) },
+                                onWidgets = { pickerOpen = true },
+                            )
                         }
                         RemoveTarget(Modifier.align(Alignment.TopCenter))
                         DragOverlay()
@@ -340,6 +485,12 @@ class HomeActivity : ComponentActivity() {
 enum class DrawerState { CLOSED, OPEN, DRAGGING_OUT }
 
 private const val FOLDER_ANIM_MS = 150
+
+/** The home grid (configurable in M6). */
+private val LAYOUT = LayoutConfig()
+
+/** Request code of the widget configuration screen. */
+private const val REQUEST_CONFIGURE_WIDGET = 11
 
 /** The page "Go to default page" goes to; configurable in M6. */
 private const val DEFAULT_PAGE = 0

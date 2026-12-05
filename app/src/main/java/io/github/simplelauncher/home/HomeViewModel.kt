@@ -20,13 +20,63 @@ import io.github.simplelauncher.layout.ItemContent
 import io.github.simplelauncher.layout.LayoutRepository
 import io.github.simplelauncher.layout.SwipeAction
 import io.github.simplelauncher.layout.appKey
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.createSavedStateHandle
+import io.github.simplelauncher.layout.Span
+import io.github.simplelauncher.widget.AddStep
+import io.github.simplelauncher.widget.AddTarget
+import io.github.simplelauncher.widget.NewWidget
+import io.github.simplelauncher.widget.PendingWidget
+import io.github.simplelauncher.widget.WidgetAddFlow
+import io.github.simplelauncher.widget.WidgetBinder
+import io.github.simplelauncher.widget.WidgetSpec
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class HomeViewModel(private val layout: LayoutRepository, apps: StateFlow<List<AppInfo>>) : ViewModel() {
+class HomeViewModel(
+    private val layout: LayoutRepository,
+    apps: StateFlow<List<AppInfo>>,
+    private val savedState: SavedStateHandle = SavedStateHandle(),
+    binder: WidgetBinder = NoWidgets,
+) : ViewModel() {
+
+    /** The widget being added; restored after process death (its configuration screen may be open). */
+    private val addFlow = WidgetAddFlow(binder).apply { pending = PendingWidget.decode(savedState[PENDING_WIDGET]) }
+    private val _pendingWidgetId = MutableStateFlow(addFlow.pending?.appWidgetId)
+
+    /** The host ID of the widget being added: the janitor must not free it. */
+    val pendingWidgetId: StateFlow<Int?> = _pendingWidgetId
+
+    /** Starts adding [spec] at [target]; throws if the system can't allocate an ID. */
+    fun startWidget(spec: WidgetSpec, span: Span, target: AddTarget): AddStep =
+        track { addFlow.start(spec.provider, span, spec.needsConfigure, target) }
+
+    fun onBindResult(ok: Boolean): AddStep = track { addFlow.onBindResult(ok) }
+
+    fun onConfigureResult(ok: Boolean): AddStep = track { addFlow.onConfigureResult(ok) }
+
+    /** Puts the bound widget in the layout; false (its ID freed) if there is no room or its row is gone. */
+    suspend fun place(p: PendingWidget): Boolean {
+        val widget = NewWidget(p.provider, p.appWidgetId, p.span)
+        val ok = when (val t = p.target) {
+            is AddTarget.Drop -> layout.addWidget(widget, t.target, t.target.page)
+            is AddTarget.FirstFree -> layout.addWidget(widget, null, t.page)
+            is AddTarget.Existing -> layout.setWidgetId(t.rowId, p.appWidgetId)
+        }
+        track { addFlow.onPlaced(ok) }
+        return ok
+    }
+
+    private fun <T> track(block: () -> T): T = try {
+        block()
+    } finally {
+        savedState[PENDING_WIDGET] = addFlow.pending?.encode()
+        _pendingWidgetId.value = addFlow.pending?.appWidgetId
+    }
 
     /**
      * Layout items whose app currently resolves; folders show only their resolvable apps, and a
@@ -106,11 +156,20 @@ class HomeViewModel(private val layout: LayoutRepository, apps: StateFlow<List<A
     }
 
     companion object {
+        private const val PENDING_WIDGET = "pendingWidget"
+
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val c = (this[APPLICATION_KEY] as LauncherApplication).container
-                HomeViewModel(c.layoutRepository, c.appRepository.apps)
+                HomeViewModel(c.layoutRepository, c.appRepository.apps, createSavedStateHandle(), c.widgets)
             }
         }
     }
+}
+
+/** For tests and previews: no widget system, so adding one fails. */
+private object NoWidgets : WidgetBinder {
+    override fun allocateId(): Int = error("no widget host")
+    override fun deleteId(id: Int) = Unit
+    override fun bindIfAllowed(id: Int, provider: io.github.simplelauncher.widget.WidgetProvider, span: Span) = false
 }

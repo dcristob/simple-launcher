@@ -172,4 +172,65 @@ class HomeViewModelTest {
         assertEquals(listOf(desk(1, 1)), dropped)
         assertEquals(0, repo.items.first().size)
     }
+
+    // --- Adding widgets ---
+
+    private val wp = io.github.simplelauncher.widget.WidgetProvider("w.p", "w.p.Clock", 0)
+    private val binder = io.github.simplelauncher.widget.FakeBinder()
+    private fun spec(configure: Boolean = false) =
+        io.github.simplelauncher.widget.WidgetSpec(wp, "Clock", 100, 100, needsConfigure = configure)
+    private val span2 = io.github.simplelauncher.layout.Span(2, 2)
+
+    @Test
+    fun pendingSavedAndRestored() = runTest {
+        val handle = androidx.lifecycle.SavedStateHandle()
+        val vm = HomeViewModel(repo, apps, handle, binder)
+        val step = vm.startWidget(spec(configure = true), span2, io.github.simplelauncher.widget.AddTarget.FirstFree(0))
+        assertEquals(io.github.simplelauncher.widget.AddStep.LaunchConfigure(100), step)
+        assertEquals(100, vm.pendingWidgetId.value)
+        org.junit.Assert.assertNotNull(handle.get<String>("pendingWidget"))
+        val restored = HomeViewModel(repo, apps, handle, binder)
+        assertEquals(100, restored.pendingWidgetId.value)
+        org.junit.Assert.assertTrue(restored.onConfigureResult(true) is io.github.simplelauncher.widget.AddStep.Place)
+    }
+
+    @Test
+    fun placeFirstFreeAddsRow() = runTest {
+        val vm = HomeViewModel(repo, apps, androidx.lifecycle.SavedStateHandle(), binder)
+        val step = vm.startWidget(spec(), span2, io.github.simplelauncher.widget.AddTarget.FirstFree(0))
+        val pending = (step as io.github.simplelauncher.widget.AddStep.Place).pending
+        org.junit.Assert.assertTrue(vm.place(pending))
+        val w = repo.items.first().single()
+        assertEquals(ItemContent.Widget(wp, 100), w.content)
+        assertEquals(null, vm.pendingWidgetId.value)
+        assertEquals(emptyList<Int>(), binder.deleted)
+    }
+
+    @Test
+    fun placeExistingSetsId() = runTest {
+        val row = db.layoutDao().insert(
+            io.github.simplelauncher.layout.db.HomeItemEntity(
+                container = "DESKTOP", page = 0, x = 1, y = 1, spanX = 2, spanY = 2,
+                kind = io.github.simplelauncher.layout.db.HomeItemEntity.KIND_WIDGET, appKey = null,
+                packageName = "w.p", userSerial = 0, appWidgetId = null, widgetProvider = "w.p/w.p.Clock",
+            ),
+        )
+        val vm = HomeViewModel(repo, apps, androidx.lifecycle.SavedStateHandle(), binder)
+        val step = vm.startWidget(spec(), span2, io.github.simplelauncher.widget.AddTarget.Existing(row))
+        org.junit.Assert.assertTrue(vm.place((step as io.github.simplelauncher.widget.AddStep.Place).pending))
+        val items = repo.items.first()
+        assertEquals(1, items.size)
+        assertEquals(ItemContent.Widget(wp, 100), items.single().content)
+        assertEquals(listOf(1, 1), listOf(items.single().x, items.single().y))
+    }
+
+    @Test
+    fun placeRejectedFreesId() = runTest {
+        for (y in 0 until 6) for (x in 0 until 5) repo.drop(null, key("f$x$y"), desk(x, y))
+        val vm = HomeViewModel(repo, apps, androidx.lifecycle.SavedStateHandle(), binder)
+        val step = vm.startWidget(spec(), span2, io.github.simplelauncher.widget.AddTarget.Drop(desk(0, 0)))
+        org.junit.Assert.assertFalse(vm.place((step as io.github.simplelauncher.widget.AddStep.Place).pending))
+        assertEquals(listOf(100), binder.deleted)
+        assertEquals(null, vm.pendingWidgetId.value)
+    }
 }
