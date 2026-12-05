@@ -60,6 +60,15 @@ interface LayoutDao {
     @Query("DELETE FROM home_items WHERE container = 'FOLDER' AND folderId = :folderId")
     suspend fun deleteFolderEntries(folderId: Long)
 
+    @Query("UPDATE home_items SET x = :x, y = :y, spanX = :spanX, spanY = :spanY WHERE id = :id")
+    suspend fun setArea(id: Long, x: Int, y: Int, spanX: Int, spanY: Int)
+
+    @Query("UPDATE home_items SET appWidgetId = :appWidgetId WHERE id = :id")
+    suspend fun setWidgetId(id: Long, appWidgetId: Int)
+
+    @Query("SELECT appWidgetId FROM home_items WHERE kind = 'WIDGET' AND appWidgetId IS NOT NULL")
+    fun observeWidgetIds(): Flow<List<Int>>
+
     @Query("UPDATE home_items SET x = :x WHERE id = :id")
     suspend fun setRank(id: Long, x: Int)
 }

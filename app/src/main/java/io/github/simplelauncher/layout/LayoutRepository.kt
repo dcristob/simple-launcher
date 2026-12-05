@@ -8,6 +8,7 @@ import io.github.simplelauncher.layout.db.FolderEntity
 import io.github.simplelauncher.layout.db.HomeItemEntity
 import io.github.simplelauncher.layout.db.LauncherDatabase
 import io.github.simplelauncher.layout.db.LayoutMetaEntity
+import io.github.simplelauncher.widget.NewWidget
 import io.github.simplelauncher.widget.WidgetProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -22,6 +23,60 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
     val items: Flow<List<HomeItem>> = combine(dao.observeItems(), dao.observeFolders()) { rows, folders -> assemble(rows, folders) }
 
     val pageCount: Flow<Int> = dao.observePageCount().map { it ?: 1 }
+
+    /** Every host ID the layout uses, read from the database (never a made-up empty set). */
+    val widgetIds: Flow<Set<Int>> = dao.observeWidgetIds().map { it.toSet() }
+
+    /**
+     * Places [widget]: at [target] (items in the way reflow; false if they can't, or if the page no
+     * longer exists), or with a null [target] in the first free area of [preferredPage], then later
+     * pages, then earlier ones, else on a new page.
+     */
+    suspend fun addWidget(widget: NewWidget, target: DropTarget?, preferredPage: Int): Boolean = db.withTransaction {
+        val items = currentItems()
+        val pages = currentPageCount()
+        if (target != null) {
+            if (target.container != Container.DESKTOP || target.page !in 0..pages) return@withTransaction false
+            when (val plan = GridLogic.planDrop(items, null, target, config, span = widget.span)) {
+                is DropPlan.Place -> Unit
+                is DropPlan.PlaceAndDisplace -> applyMoves(plan.moves, target)
+                else -> return@withTransaction false
+            }
+            if (target.page == pages) dao.putMeta(LayoutMetaEntity(pageCount = pages + 1))
+            insertWidget(widget, target.page, target.cell)
+        } else {
+            val order = (preferredPage until pages) + (0 until minOf(preferredPage, pages))
+            val spot = order.firstNotNullOfOrNull { page -> GridLogic.firstFreeArea(items, page, widget.span, config)?.let { page to it } }
+            if (spot != null) {
+                insertWidget(widget, spot.first, spot.second)
+            } else {
+                val cell = GridLogic.firstFreeArea(emptyList(), 0, widget.span, config) ?: return@withTransaction false
+                dao.putMeta(LayoutMetaEntity(pageCount = pages + 1))
+                insertWidget(widget, pages, cell)
+            }
+        }
+        tidyInTx()
+        true
+    }
+
+    /** Resizes (and moves) widget [id] to [area]; items in the way reflow. False if they can't. */
+    suspend fun resizeWidget(id: Long, area: Area): Boolean = db.withTransaction {
+        val widget = currentItems().firstOrNull { it.id == id && it.content is ItemContent.Widget } ?: return@withTransaction false
+        when (val plan = GridLogic.planResize(currentItems(), id, area, config)) {
+            is DropPlan.Place -> Unit
+            is DropPlan.PlaceAndDisplace -> applyMoves(plan.moves, DropTarget(Container.DESKTOP, widget.page, Cell(area.x, area.y)))
+            else -> return@withTransaction false
+        }
+        dao.setArea(id, area.x, area.y, area.spanX, area.spanY)
+        true
+    }
+
+    /** Gives a widget row (a "Tap to set up" placeholder) a newly bound host ID. False if the row is gone. */
+    suspend fun setWidgetId(id: Long, appWidgetId: Int): Boolean = db.withTransaction {
+        if (dao.allItems().none { it.id == id && it.kind == HomeItemEntity.KIND_WIDGET }) return@withTransaction false
+        dao.setWidgetId(id, appWidgetId)
+        true
+    }
 
     /** Puts [app] in the first free cell: [preferredPage], then later pages, then earlier ones, else a new page. */
     suspend fun addApp(app: AppKey, preferredPage: Int): Boolean = db.withTransaction {
@@ -134,12 +189,22 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
 
     /**
      * Brings the layout in line with what is installed: deletes apps that are gone (inside folders
-     * too), re-points apps whose launcher activity moved, and keeps anything that can't be checked
-     * right now. [check] may do binder calls; it runs before the (single) write transaction.
+     * too) and widgets whose provider is gone, re-points apps whose launcher activity moved, and keeps
+     * anything that can't be checked right now. [check] may do binder calls; it runs before the (single) write transaction.
      */
-    suspend fun reconcile(check: suspend (AppKey) -> AppPresence) {
+    suspend fun reconcile(
+        widgetCheck: suspend (WidgetProvider) -> AppPresence = { AppPresence.Unknown },
+        check: suspend (AppKey) -> AppPresence,
+    ) {
         val verdicts = dao.allItems().mapNotNull { row ->
-            row.appKey?.let(AppKey::unflatten)?.let { row.id to check(it) }
+            if (row.kind == HomeItemEntity.KIND_WIDGET) {
+                // A widget's provider is deleted only when it is really gone; Moved means nothing here.
+                WidgetProvider.of(row.widgetProvider, row.userSerial)?.let { p ->
+                    row.id to widgetCheck(p).let { if (it is AppPresence.Moved) AppPresence.Present else it }
+                }
+            } else {
+                row.appKey?.let(AppKey::unflatten)?.let { row.id to check(it) }
+            }
         }
         if (verdicts.all { (_, v) -> v == AppPresence.Present || v == AppPresence.Unknown }) return
         db.withTransaction {
@@ -220,6 +285,24 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
     private suspend fun currentPageCount() = dao.pageCount() ?: 1
 
     private fun pageFor(target: DropTarget) = if (target.container == Container.DOCK) 0 else target.page
+
+    private suspend fun insertWidget(widget: NewWidget, page: Int, cell: Cell): Long =
+        dao.insert(
+            HomeItemEntity(
+                container = Container.DESKTOP.name,
+                page = page,
+                x = cell.x,
+                y = cell.y,
+                spanX = widget.span.x,
+                spanY = widget.span.y,
+                kind = HomeItemEntity.KIND_WIDGET,
+                appKey = null,
+                packageName = widget.provider.packageName,
+                userSerial = widget.provider.userSerial,
+                appWidgetId = widget.appWidgetId,
+                widgetProvider = widget.provider.component(),
+            ),
+        )
 
     private suspend fun insert(app: AppKey, target: DropTarget): Long =
         dao.insert(

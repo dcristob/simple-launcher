@@ -20,3 +20,6 @@ data class WidgetProvider(val packageName: String, val className: String, val us
         }
     }
 }
+
+/** A widget about to be placed: its provider, the host ID bound to it, and its size in cells. */
+data class NewWidget(val provider: WidgetProvider, val appWidgetId: Int, val span: io.github.simplelauncher.layout.Span)

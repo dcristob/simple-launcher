@@ -81,3 +81,55 @@ class LayoutCleanerReconcileTest {
         db.close()
     }
 }
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35])
+class LayoutCleanerWidgetTest {
+
+    private fun kotlinx.coroutines.test.TestScope.widgetRow(db: LauncherDatabase) = kotlinx.coroutines.runBlocking {
+        db.layoutDao().insert(
+            io.github.simplelauncher.layout.db.HomeItemEntity(
+                container = "DESKTOP", page = 0, x = 0, y = 0, spanX = 2, spanY = 2,
+                kind = io.github.simplelauncher.layout.db.HomeItemEntity.KIND_WIDGET, appKey = null,
+                packageName = "w.p", userSerial = 0, appWidgetId = 7, widgetProvider = "w.p/w.p.Clock",
+            ),
+        )
+    }
+
+    @Test
+    fun providerChangeReconcilesWidgets() = runTest {
+        val db = inMemoryDb()
+        val repo = LayoutRepository(db)
+        widgetRow(db)
+        var presence: AppPresence = AppPresence.Present
+        val changes = kotlinx.coroutines.flow.MutableSharedFlow<Unit>()
+        LayoutCleaner(
+            FakeAppSource(mutableListOf()), repo, backgroundScope, kotlinx.coroutines.test.StandardTestDispatcher(testScheduler),
+            widgetPresence = { presence }, providerChanges = changes,
+        ).start()
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, repo.items.first().size)
+        presence = AppPresence.Missing
+        changes.emit(Unit)
+        testScheduler.advanceUntilIdle()
+        assertEquals(0, repo.items.first { it.isEmpty() }.size)
+        db.close()
+    }
+
+    @Test
+    fun unknownPresenceKeepsWidgets() = runTest {
+        val db = inMemoryDb()
+        val repo = LayoutRepository(db)
+        widgetRow(db)
+        val changes = kotlinx.coroutines.flow.MutableSharedFlow<Unit>()
+        LayoutCleaner(
+            FakeAppSource(mutableListOf()), repo, backgroundScope, kotlinx.coroutines.test.StandardTestDispatcher(testScheduler),
+            widgetPresence = { AppPresence.Unknown }, providerChanges = changes,
+        ).start()
+        testScheduler.advanceUntilIdle()
+        changes.emit(Unit)
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, repo.items.first().size)
+        db.close()
+    }
+}
