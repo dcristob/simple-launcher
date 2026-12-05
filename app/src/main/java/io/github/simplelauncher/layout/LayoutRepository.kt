@@ -37,60 +37,112 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
 
     /**
      * Drops an existing item ([draggedId]) or a new [app] (when [draggedId] is null) on [target].
-     * A target page equal to the page count means "a new page to the right". Returns false if rejected.
+     * [center] means the finger is over the middle of the cell: an app dropped there makes a folder
+     * with the app it lands on, or joins the folder it lands on. A target page equal to the page
+     * count means "a new page to the right". Returns false if rejected.
      */
-    suspend fun drop(draggedId: Long?, app: AppKey?, target: DropTarget): Boolean = db.withTransaction {
-        if (draggedId == null && app == null) return@withTransaction false
-        val pages = currentPageCount()
-        if (target.container == Container.DESKTOP && target.page !in 0..pages) return@withTransaction false
-        val plan = GridLogic.planDrop(currentItems(), draggedId, target, config)
-        when (plan) {
-            DropPlan.Reject, is DropPlan.CreateFolder, is DropPlan.AddToFolder -> return@withTransaction false
-            is DropPlan.Place -> Unit
-            is DropPlan.PlaceAndDisplace ->
-                dao.move(plan.displacedId, target.container.name, pageFor(target), plan.displacedTo.x, plan.displacedTo.y)
+    suspend fun drop(draggedId: Long?, app: AppKey?, target: DropTarget, center: Boolean = false): Boolean =
+        db.withTransaction {
+            if (draggedId == null && app == null) return@withTransaction false
+            val pages = currentPageCount()
+            if (target.container == Container.DESKTOP && target.page !in 0..pages) return@withTransaction false
+            val rows = dao.allItems()
+            val dragged = draggedId?.let { id -> rows.firstOrNull { it.id == id } ?: return@withTransaction false }
+            when (val plan = GridLogic.planDrop(currentItems(), draggedId, target, config, center)) {
+                DropPlan.Reject -> return@withTransaction false
+                is DropPlan.Place -> placeTopLevel(draggedId, app, target, pages)
+                is DropPlan.PlaceAndDisplace -> {
+                    dao.move(plan.displacedId, target.container.name, pageFor(target), plan.displacedTo.x, plan.displacedTo.y)
+                    placeTopLevel(draggedId, app, target, pages)
+                }
+                is DropPlan.CreateFolder -> {
+                    val occupant = rows.first { it.id == plan.occupantId }
+                    val folderId = dao.insert(
+                        HomeItemEntity(
+                            container = occupant.container,
+                            page = occupant.page,
+                            x = occupant.x,
+                            y = occupant.y,
+                            kind = HomeItemEntity.KIND_FOLDER,
+                            appKey = null,
+                            packageName = null,
+                            userSerial = null,
+                        ),
+                    )
+                    dao.insertFolder(FolderEntity(folderId, "", SWIPE_FIRST_APP, null, false))
+                    putInFolder(occupant.id, folderId, 0)
+                    putInFolder(draggedId ?: insert(app!!, target), folderId, 1)
+                }
+                is DropPlan.AddToFolder -> {
+                    // Dropping an app back on its own folder changes nothing.
+                    if (dragged?.folderId == plan.folderId) return@withTransaction true
+                    val size = rows.count { it.container == Container.FOLDER.name && it.folderId == plan.folderId }
+                    putInFolder(draggedId ?: insert(app!!, target), plan.folderId, size)
+                }
+            }
+            tidyInTx()
+            true
         }
-        if (target.container == Container.DESKTOP && target.page == pages) {
-            dao.putMeta(LayoutMetaEntity(pageCount = pages + 1))
-        }
-        if (draggedId == null) {
-            insert(app!!, target)
-        } else {
-            dao.move(draggedId, target.container.name, pageFor(target), target.cell.x, target.cell.y)
-        }
-        trimEmptyTrailingPagesInTx()
-        true
+
+    /** Moves [entryId] to position [toRank] (clamped) in its folder. */
+    suspend fun moveInFolder(entryId: Long, toRank: Int) = db.withTransaction {
+        val folder = currentItems().firstNotNullOfOrNull { item ->
+            (item.content as? ItemContent.Folder)?.takeIf { f -> f.entries.any { it.id == entryId } }
+        } ?: return@withTransaction
+        FolderOrder.move(folder.entries, entryId, toRank).forEachIndexed { rank, entry -> dao.setRank(entry.id, rank) }
+        tidyInTx()
     }
 
+    /** Saves a folder's name (trimmed), swipe-up action and cover mode. */
+    suspend fun updateFolder(folderId: Long, name: String, swipe: SwipeAction, coverMode: Boolean) = db.withTransaction {
+        if (dao.allItems().none { it.id == folderId && it.kind == HomeItemEntity.KIND_FOLDER }) return@withTransaction
+        val (action, entryId) = when (swipe) {
+            SwipeAction.None -> SWIPE_NONE to null
+            SwipeAction.FirstApp -> SWIPE_FIRST_APP to null
+            is SwipeAction.App -> SWIPE_APP to swipe.entryId
+        }
+        val folder = FolderEntity(folderId, name.trim(), action, entryId, coverMode)
+        if (dao.allFolders().any { it.id == folderId }) dao.updateFolder(folder) else dao.insertFolder(folder)
+        tidyInTx()
+    }
+
+    /** Removes an app or folder from the layout; a folder goes with all its apps. */
     suspend fun remove(id: Long) = db.withTransaction {
+        val row = dao.allItems().firstOrNull { it.id == id } ?: return@withTransaction
+        if (row.kind == HomeItemEntity.KIND_FOLDER) {
+            dao.deleteFolderEntries(id)
+            dao.deleteFolder(id)
+        }
         dao.delete(id)
-        trimEmptyTrailingPagesInTx()
+        tidyInTx()
     }
 
     suspend fun removePackage(packageName: String, userSerial: Long) = db.withTransaction {
         dao.deletePackage(packageName, userSerial)
-        trimEmptyTrailingPagesInTx()
+        tidyInTx()
     }
 
     /**
-     * Brings the layout in line with what is installed: deletes entries whose app is gone, re-points
-     * entries whose launcher activity moved, and keeps anything that can't be checked right now.
-     * [check] may do binder calls; it runs before the (single) write transaction.
+     * Brings the layout in line with what is installed: deletes apps that are gone (inside folders
+     * too), re-points apps whose launcher activity moved, and keeps anything that can't be checked
+     * right now. [check] may do binder calls; it runs before the (single) write transaction.
      */
     suspend fun reconcile(check: suspend (AppKey) -> AppPresence) {
-        val verdicts = currentItems().mapNotNull { item -> item.appKey?.let { item to check(it) } }
+        val verdicts = dao.allItems().mapNotNull { row ->
+            row.appKey?.let(AppKey::unflatten)?.let { row.id to check(it) }
+        }
         if (verdicts.all { (_, v) -> v == AppPresence.Present || v == AppPresence.Unknown }) return
         db.withTransaction {
-            val stillThere = currentItems().mapTo(HashSet()) { it.id }
-            for ((item, verdict) in verdicts) {
-                if (item.id !in stillThere) continue
+            val stillThere = dao.allItems().mapTo(HashSet()) { it.id }
+            for ((id, verdict) in verdicts) {
+                if (id !in stillThere) continue
                 when (verdict) {
-                    AppPresence.Missing -> dao.delete(item.id)
-                    is AppPresence.Moved -> dao.updateApp(item.id, verdict.to.flatten(), verdict.to.packageName, verdict.to.userSerial)
+                    AppPresence.Missing -> dao.delete(id)
+                    is AppPresence.Moved -> dao.updateApp(id, verdict.to.flatten(), verdict.to.packageName, verdict.to.userSerial)
                     AppPresence.Present, AppPresence.Unknown -> Unit
                 }
             }
-            trimEmptyTrailingPagesInTx()
+            tidyInTx()
         }
     }
 
@@ -103,12 +155,59 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
         if (wanted < pages) dao.putMeta(LayoutMetaEntity(pageCount = wanted))
     }
 
+    /** Puts an existing top-level item, or a new [app], on [target] (which the plan made free). */
+    private suspend fun placeTopLevel(draggedId: Long?, app: AppKey?, target: DropTarget, pages: Int) {
+        if (target.container == Container.DESKTOP && target.page == pages) {
+            dao.putMeta(LayoutMetaEntity(pageCount = pages + 1))
+        }
+        if (draggedId == null) {
+            insert(app!!, target)
+        } else {
+            dao.move(draggedId, target.container.name, pageFor(target), target.cell.x, target.cell.y)
+            dao.setFolder(draggedId, null)
+        }
+    }
+
+    private suspend fun putInFolder(id: Long, folderId: Long, rank: Int) {
+        dao.move(id, Container.FOLDER.name, 0, rank, 0)
+        dao.setFolder(id, folderId)
+    }
+
+    /** Runs after every change: folders first (deleting an empty one can free a page), then pages. */
+    private suspend fun tidyInTx() {
+        normalizeFoldersInTx()
+        trimEmptyTrailingPagesInTx()
+    }
+
+    /**
+     * Keeps folders consistent: positions 0..n-1 in order, no empty folders (Nova keeps one-app
+     * folders), and a swipe target that is no longer in the folder falls back to the first app.
+     */
+    private suspend fun normalizeFoldersInTx() {
+        val rows = dao.allItems()
+        val metas = dao.allFolders().associateBy { it.id }
+        for (folder in rows.filter { it.kind == HomeItemEntity.KIND_FOLDER }) {
+            val entries = rows.filter { it.container == Container.FOLDER.name && it.folderId == folder.id }
+                .sortedWith(compareBy({ it.x }, { it.id }))
+            if (entries.isEmpty()) {
+                dao.delete(folder.id)
+                dao.deleteFolder(folder.id)
+                continue
+            }
+            entries.forEachIndexed { rank, e -> if (e.x != rank) dao.setRank(e.id, rank) }
+            val meta = metas[folder.id] ?: continue
+            if (meta.swipeAction == SWIPE_APP && entries.none { it.id == meta.swipeEntryId }) {
+                dao.updateFolder(meta.copy(swipeAction = SWIPE_FIRST_APP, swipeEntryId = null))
+            }
+        }
+    }
+
     private suspend fun currentItems() = assemble(dao.allItems(), dao.allFolders())
     private suspend fun currentPageCount() = dao.pageCount() ?: 1
 
     private fun pageFor(target: DropTarget) = if (target.container == Container.DOCK) 0 else target.page
 
-    private suspend fun insert(app: AppKey, target: DropTarget) {
+    private suspend fun insert(app: AppKey, target: DropTarget): Long =
         dao.insert(
             HomeItemEntity(
                 container = target.container.name,
@@ -120,7 +219,6 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
                 userSerial = app.userSerial,
             ),
         )
-    }
 
     private fun assemble(rows: List<HomeItemEntity>, folders: List<FolderEntity>): List<HomeItem> {
         val folderById = folders.associateBy { it.id }

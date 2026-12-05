@@ -57,6 +57,9 @@ interface LayoutDao {
     @Query("UPDATE home_items SET folderId = :folderId WHERE id = :id")
     suspend fun setFolder(id: Long, folderId: Long?)
 
+    @Query("DELETE FROM home_items WHERE container = 'FOLDER' AND folderId = :folderId")
+    suspend fun deleteFolderEntries(folderId: Long)
+
     @Query("UPDATE home_items SET x = :x WHERE id = :id")
     suspend fun setRank(id: Long, x: Int)
 }
