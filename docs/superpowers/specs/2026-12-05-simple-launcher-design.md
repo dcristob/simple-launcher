@@ -35,7 +35,10 @@ So this is a **Nova Pro replacement the owner controls**: a simple Android home-
    - Lists all launchable apps.
    - Search box with instant filtering (fuzzy/substring, case- and accent-insensitive). Pressing Enter launches the top result.
    - Users can hide apps from the drawer, and the hidden apps can be managed in settings.
-   - Long-pressing an app gives: app info, uninstall, the app's own shortcuts (`LauncherApps` shortcuts), and drag to home.
+   - Long-pressing an app works as in Nova (decided by the owner on 2026-12-05):
+     - **Long-press and release:** a menu with the app's own shortcuts (`LauncherApps` shortcuts), "Add to home screen", App info and Uninstall.
+     - **Long-press and move:** the menu disappears, the drawer closes, and the app is being dragged over the home screen. Drop it on any free cell or dock slot.
+     - "Add to home screen" puts the app in the first free cell, starting at the current page. If every page is full, it adds a new page.
 6. **Global gestures**, each configurable to an action:
    - Gestures: double-tap, swipe up, swipe down, two-finger swipe up, two-finger swipe down, pinch in, and pressing Home while already on home.
    - Actions: none, open drawer, lock screen, expand notifications, expand quick settings, open recent apps, launch app X, open launcher settings, focus drawer search.
