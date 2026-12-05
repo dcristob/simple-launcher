@@ -13,7 +13,13 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import io.github.simplelauncher.widget.LocalWidgetBounds
+import io.github.simplelauncher.widget.WidgetBounds
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
@@ -55,6 +61,9 @@ fun HomeScreen(
     onEditFolder: (HomeItem) -> Unit = {},
     config: LayoutConfig = LayoutConfig(),
     gesturesEnabled: Boolean = true,
+    onWidgetSetUp: (HomeItem) -> Unit = {},
+    onWidgetLongPress: (HomeItem) -> Unit = {},
+    widgetTouchEnabled: Boolean = true,
 ) {
     val drag = LocalDragController.current
     val items by viewModel.items.collectAsStateWithLifecycle()
@@ -84,10 +93,19 @@ fun HomeScreen(
             }
         }
 
+        // Global gestures never start on a widget: the widget gets the touch.
+        val widgetBounds = remember { WidgetBounds() }
+        val columnOrigin = remember { arrayOf(Offset.Zero) }
+        CompositionLocalProvider(LocalWidgetBounds provides widgetBounds) {
         Column(
             Modifier
                 .fillMaxSize()
-                .homeGestures(enabled = gesturesEnabled && !drag.isDragging, onTouch = onHomeTouch)
+                .onGloballyPositioned { columnOrigin[0] = it.positionInWindow() }
+                .homeGestures(
+                    enabled = gesturesEnabled && !drag.isDragging,
+                    onTouch = onHomeTouch,
+                    blocked = { local -> widgetBounds.contains(local + columnOrigin[0]) },
+                )
                 .statusBarsPadding()
                 .navigationBarsPadding(),
         ) {
@@ -108,6 +126,9 @@ fun HomeScreen(
                     onOpenFolder = onOpenFolder,
                     onEditFolder = onEditFolder,
                     modifier = Modifier.padding(horizontal = 8.dp),
+                    onWidgetSetUp = onWidgetSetUp,
+                    onWidgetLongPress = onWidgetLongPress,
+                    widgetTouchEnabled = widgetTouchEnabled,
                 )
             }
             PageIndicator(pageCount = pagerState.pageCount, current = pagerState.currentPage)
@@ -120,6 +141,7 @@ fun HomeScreen(
                 onEditFolder = onEditFolder,
                 modifier = Modifier.padding(horizontal = 8.dp),
             )
+        }
         }
 
         if (items.isEmpty() && !drag.isDragging) {

@@ -67,7 +67,9 @@ import io.github.simplelauncher.drawer.DrawerScreen
 import io.github.simplelauncher.drawer.DrawerViewModel
 import androidx.lifecycle.lifecycleScope
 import io.github.simplelauncher.LauncherApplication
+import io.github.simplelauncher.widget.LocalWidgetViews
 import io.github.simplelauncher.widget.WidgetJanitor
+import io.github.simplelauncher.widget.WidgetViewCache
 import kotlinx.coroutines.launch
 
 class HomeActivity : ComponentActivity() {
@@ -107,6 +109,8 @@ class HomeActivity : ComponentActivity() {
         setContent {
             LauncherTheme {
                 val dragController = remember { DragController() }
+                val widgetViews = remember { WidgetViewCache(this@HomeActivity, container.widgetHost) }
+                DisposableEffect(widgetViews) { onDispose { widgetViews.clear() } }
 
                 // DRAGGING_OUT is never restored: a drag can't survive recreation.
                 var drawerState by rememberSaveable(stateSaver = DrawerStateSaver) { mutableStateOf(DrawerState.CLOSED) }
@@ -242,6 +246,7 @@ class HomeActivity : ComponentActivity() {
                 CompositionLocalProvider(
                     LocalDragController provides dragController,
                     LocalActionRunner provides dispatcher::run,
+                    LocalWidgetViews provides widgetViews,
                 ) {
                     Box(Modifier.fillMaxSize()) {
                         HomeScreen(

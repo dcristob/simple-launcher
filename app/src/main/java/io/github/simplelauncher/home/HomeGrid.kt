@@ -22,6 +22,15 @@ import io.github.simplelauncher.layout.HomeItem
 import io.github.simplelauncher.layout.ItemContent
 import io.github.simplelauncher.folder.FolderIcon
 import io.github.simplelauncher.layout.LayoutConfig
+import io.github.simplelauncher.ui.appContainer
+import io.github.simplelauncher.widget.CellSize
+import io.github.simplelauncher.widget.WidgetCell
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 /** One home page: a columns × rows grid of equal cells. Registers itself as a drop zone. */
 @Composable
@@ -34,6 +43,9 @@ fun HomeGrid(
     onOpenFolder: (HomeItem, Rect) -> Unit,
     onEditFolder: (HomeItem) -> Unit,
     modifier: Modifier = Modifier,
+    onWidgetSetUp: (HomeItem) -> Unit = {},
+    onWidgetLongPress: (HomeItem) -> Unit = {},
+    widgetTouchEnabled: Boolean = true,
 ) {
     val drag = LocalDragController.current
     val zoneKey = "page-$page"
@@ -52,6 +64,9 @@ fun HomeGrid(
     ) {
         val cellW = maxWidth / config.columns
         val cellH = maxHeight / config.rows
+        val cell = CellSize(cellW.value, cellH.value)
+        val cellSizes = appContainer().cellSize
+        LaunchedEffect(cell) { cellSizes.value = cell }
         items.forEach { item ->
             key(item.id) {
                 val itemModifier = Modifier
@@ -77,9 +92,27 @@ fun HomeGrid(
                         onRemove = { onRemove(item.id) },
                         modifier = itemModifier,
                     )
-                    is ItemContent.Widget -> Unit // drawn from Task 8 on
+                    is ItemContent.Widget -> WidgetCell(
+                        item = item,
+                        widget = content,
+                        cell = cell,
+                        onSetUp = { onWidgetSetUp(item) },
+                        onLongPress = { onWidgetLongPress(item) },
+                        modifier = itemModifier,
+                        touchEnabled = widgetTouchEnabled,
+                    )
                 }
             }
+        }
+        // Where a dragged widget would land.
+        drag.hoverArea?.takeIf { drag.currentPage == page }?.let { a ->
+            Box(
+                Modifier
+                    .offset(x = cellW * a.x, y = cellH * a.y)
+                    .size(cellW * a.spanX, cellH * a.spanY)
+                    .padding(2.dp)
+                    .border(2.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(12.dp)),
+            )
         }
     }
 }

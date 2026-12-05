@@ -9,6 +9,7 @@
     <string name="menu_remove">Remove</string>
     <string name="drag_remove">Remove</string>
     <string name="drop_no_room">No room here</string>
+    <string name="widget_tap_to_set_up">Tap to set up</string>
     <string name="menu_add_to_home">Add to home screen</string>
     <string name="added_to_home">Added to home screen</string>
     <string name="folder_default_name">Folder</string>
