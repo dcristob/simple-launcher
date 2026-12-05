@@ -1,0 +1,105 @@
+package io.github.simplelauncher.layout.db
+
+import androidx.room.Room
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.simplelauncher.layout.Cell
+import io.github.simplelauncher.layout.Container
+import io.github.simplelauncher.layout.DropTarget
+import io.github.simplelauncher.layout.ItemContent
+import io.github.simplelauncher.layout.LayoutRepository
+import io.github.simplelauncher.layout.appKey
+import io.github.simplelauncher.layout.key
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35])
+class MigrationTest {
+
+    private val name = "migration-test.db"
+
+    @get:Rule
+    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), LauncherDatabase::class.java)
+
+    private var room: LauncherDatabase? = null
+
+    @After fun tearDown() {
+        room?.close()
+    }
+
+    /** A v1 database with three items (ids 5, 9, 12) and two pages. */
+    private fun createV1() {
+        helper.createDatabase(name, 1).apply {
+            execSQL(row(5, "DESKTOP", 0, 0, 0, "a"))
+            execSQL(row(9, "DESKTOP", 1, 4, 5, "b"))
+            execSQL(row(12, "DOCK", 0, 2, 0, "c"))
+            execSQL("INSERT INTO layout_meta (id, pageCount) VALUES (0, 2)")
+            close()
+        }
+    }
+
+    private fun row(id: Long, container: String, page: Int, x: Int, y: Int, pkg: String) =
+        "INSERT INTO home_items (id, container, page, x, y, spanX, spanY, appKey, packageName, userSerial) " +
+            "VALUES ($id, '$container', $page, $x, $y, 1, 1, '${key(pkg).flatten()}', '$pkg', 0)"
+
+    private fun openWithRoom(): LauncherDatabase =
+        Room.databaseBuilder(ApplicationProvider.getApplicationContext(), LauncherDatabase::class.java, name)
+            .addMigrations(*ALL_MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+            .also { room = it }
+
+    @Test
+    fun migrate1To2_keepsEveryItem() {
+        createV1()
+        val db = helper.runMigrationsAndValidate(name, 2, true, *ALL_MIGRATIONS)
+        val rows = db.query("SELECT id, container, page, x, y, appKey, kind, folderId FROM home_items ORDER BY id").use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    add(listOf(c.getLong(0), c.getString(1), c.getInt(2), c.getInt(3), c.getInt(4), c.getString(5), c.getString(6), c.isNull(7)))
+                }
+            }
+        }
+        assertEquals(
+            listOf(
+                listOf(5L, "DESKTOP", 0, 0, 0, key("a").flatten(), "APP", true),
+                listOf(9L, "DESKTOP", 1, 4, 5, key("b").flatten(), "APP", true),
+                listOf(12L, "DOCK", 0, 2, 0, key("c").flatten(), "APP", true),
+            ),
+            rows,
+        )
+        db.query("SELECT pageCount FROM layout_meta WHERE id = 0").use { c -> c.moveToFirst(); assertEquals(2, c.getInt(0)) }
+        db.query("SELECT COUNT(*) FROM folders").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+        db.close()
+    }
+
+    @Test
+    fun migrate1To2_newIdsDoNotReuseOldOnes() = runTest {
+        createV1()
+        helper.runMigrationsAndValidate(name, 2, true, *ALL_MIGRATIONS).close()
+        val repo = LayoutRepository(openWithRoom())
+        assertTrue(repo.drop(null, key("new"), DropTarget(Container.DESKTOP, 0, Cell(3, 3))))
+        val id = repo.items.first().single { it.appKey == key("new") }.id
+        assertTrue("new id $id must be > 12", id > 12)
+    }
+
+    @Test
+    fun migrate1To2_productionMigrationsOpenWithRoom() = runTest {
+        createV1()
+        val repo = LayoutRepository(openWithRoom())
+        val items = repo.items.first()
+        assertEquals(listOf(5L, 9L, 12L), items.map { it.id }.sorted())
+        assertTrue(items.all { it.content is ItemContent.App })
+        assertEquals(2, repo.pageCount.first())
+    }
+}

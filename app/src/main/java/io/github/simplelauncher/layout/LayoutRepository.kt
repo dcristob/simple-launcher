@@ -2,10 +2,12 @@ package io.github.simplelauncher.layout
 
 import androidx.room.withTransaction
 import io.github.simplelauncher.apps.AppKey
+import io.github.simplelauncher.layout.db.FolderEntity
 import io.github.simplelauncher.layout.db.HomeItemEntity
 import io.github.simplelauncher.layout.db.LauncherDatabase
 import io.github.simplelauncher.layout.db.LayoutMetaEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 /** The home layout. Every mutation is one transaction, so a crash never leaves a half-applied change. */
@@ -13,7 +15,8 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
 
     private val dao = db.layoutDao()
 
-    val items: Flow<List<HomeItem>> = dao.observeItems().map { rows -> rows.mapNotNull { it.toItem() } }
+    /** Top-level items (home pages and dock); folders come with their apps in folder order. */
+    val items: Flow<List<HomeItem>> = combine(dao.observeItems(), dao.observeFolders()) { rows, folders -> assemble(rows, folders) }
 
     val pageCount: Flow<Int> = dao.observePageCount().map { it ?: 1 }
 
@@ -100,7 +103,7 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
         if (wanted < pages) dao.putMeta(LayoutMetaEntity(pageCount = wanted))
     }
 
-    private suspend fun currentItems() = dao.allItems().mapNotNull { it.toItem() }
+    private suspend fun currentItems() = assemble(dao.allItems(), dao.allFolders())
     private suspend fun currentPageCount() = dao.pageCount() ?: 1
 
     private fun pageFor(target: DropTarget) = if (target.container == Container.DOCK) 0 else target.page
@@ -119,9 +122,37 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
         )
     }
 
-    private fun HomeItemEntity.toItem(): HomeItem? {
-        val key = AppKey.unflatten(appKey) ?: return null
-        val c = runCatching { Container.valueOf(container) }.getOrNull() ?: return null
-        return HomeItem(id, c, page, x, y, ItemContent.App(key), spanX, spanY)
+    private fun assemble(rows: List<HomeItemEntity>, folders: List<FolderEntity>): List<HomeItem> {
+        val folderById = folders.associateBy { it.id }
+        val entriesByFolder = rows.filter { it.container == Container.FOLDER.name && it.folderId != null }
+            .sortedBy { it.x }
+            .groupBy({ it.folderId!! }) { row -> row.appKey?.let(AppKey::unflatten)?.let { FolderEntry(row.id, it) } }
+            .mapValues { (_, entries) -> entries.filterNotNull() }
+        return rows.mapNotNull { row ->
+            val c = runCatching { Container.valueOf(row.container) }.getOrNull() ?: return@mapNotNull null
+            if (c == Container.FOLDER) return@mapNotNull null
+            val content = when (row.kind) {
+                HomeItemEntity.KIND_FOLDER -> folderContent(folderById[row.id], entriesByFolder[row.id].orEmpty())
+                else -> ItemContent.App(row.appKey?.let(AppKey::unflatten) ?: return@mapNotNull null)
+            }
+            HomeItem(row.id, c, row.page, row.x, row.y, content, row.spanX, row.spanY)
+        }
+    }
+
+    private fun folderContent(meta: FolderEntity?, entries: List<FolderEntry>) = ItemContent.Folder(
+        name = meta?.name.orEmpty(),
+        entries = entries,
+        swipe = when (meta?.swipeAction) {
+            SWIPE_NONE -> SwipeAction.None
+            SWIPE_APP -> meta.swipeEntryId?.let { SwipeAction.App(it) } ?: SwipeAction.FirstApp
+            else -> SwipeAction.FirstApp
+        },
+        coverMode = meta?.coverMode ?: false,
+    )
+
+    private companion object {
+        const val SWIPE_NONE = "NONE"
+        const val SWIPE_FIRST_APP = "FIRST_APP"
+        const val SWIPE_APP = "APP"
     }
 }

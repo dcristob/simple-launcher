@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -37,4 +38,25 @@ interface LayoutDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putMeta(meta: LayoutMetaEntity)
+
+    @Query("SELECT * FROM folders")
+    fun observeFolders(): Flow<List<FolderEntity>>
+
+    @Query("SELECT * FROM folders")
+    suspend fun allFolders(): List<FolderEntity>
+
+    @Insert
+    suspend fun insertFolder(folder: FolderEntity)
+
+    @Update
+    suspend fun updateFolder(folder: FolderEntity)
+
+    @Query("DELETE FROM folders WHERE id = :id")
+    suspend fun deleteFolder(id: Long)
+
+    @Query("UPDATE home_items SET folderId = :folderId WHERE id = :id")
+    suspend fun setFolder(id: Long, folderId: Long?)
+
+    @Query("UPDATE home_items SET x = :x WHERE id = :id")
+    suspend fun setRank(id: Long, x: Int)
 }

@@ -39,6 +39,12 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
 
+    // Exported Room schemas, readable by MigrationTestHelper in Robolectric tests (which read the
+    // debug variant's merged assets). Debug builds only; release APKs never carry them.
+    sourceSets {
+        getByName("debug").assets.directories.add("$projectDir/schemas")
+    }
+
     lint {
         warningsAsErrors = false
         abortOnError = true
@@ -71,6 +77,7 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
     testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.room.testing)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
 }

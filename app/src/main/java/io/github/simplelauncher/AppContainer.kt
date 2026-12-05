@@ -8,6 +8,7 @@ import io.github.simplelauncher.icons.IconCache
 import io.github.simplelauncher.launch.AppActions
 import io.github.simplelauncher.layout.LayoutCleaner
 import io.github.simplelauncher.layout.LayoutRepository
+import io.github.simplelauncher.layout.db.ALL_MIGRATIONS
 import io.github.simplelauncher.layout.db.LauncherDatabase
 import androidx.room.Room
 import kotlinx.coroutines.CoroutineScope
@@ -24,7 +25,9 @@ class AppContainer(context: Context) {
     val iconCache = IconCache(context, launcherApps)
     val appActions = AppActions(context, launcherApps)
     val database: LauncherDatabase =
-        Room.databaseBuilder(context, LauncherDatabase::class.java, "launcher.db").build()
+        Room.databaseBuilder(context, LauncherDatabase::class.java, "launcher.db")
+            .addMigrations(*ALL_MIGRATIONS)
+            .build()
     val layoutRepository = LayoutRepository(database)
 
     init {
