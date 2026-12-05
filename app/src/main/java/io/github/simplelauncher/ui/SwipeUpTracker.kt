@@ -26,6 +26,11 @@ class SwipeUpTracker(private val slop: Float, private val minDistance: Float) {
     /** Returns true when the swipe action should run. */
     fun onUp(total: Offset): Boolean = state == State.CLAIMED && -total.y >= minDistance
 
+    /** The press became a long press (menu or drag): an undecided gesture is no longer a swipe. */
+    fun onLongPress() {
+        if (state == State.UNDECIDED) state = State.REJECTED
+    }
+
     fun reset() {
         state = State.UNDECIDED
     }

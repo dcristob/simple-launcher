@@ -19,7 +19,8 @@ import io.github.simplelauncher.drag.DragSource
 import io.github.simplelauncher.drag.GridZone
 import io.github.simplelauncher.drag.LocalDragController
 import io.github.simplelauncher.layout.HomeItem
-import io.github.simplelauncher.layout.appKey
+import io.github.simplelauncher.layout.ItemContent
+import io.github.simplelauncher.folder.FolderIcon
 import io.github.simplelauncher.layout.LayoutConfig
 
 /** One home page: a columns × rows grid of equal cells. Registers itself as a drop zone. */
@@ -30,6 +31,8 @@ fun HomeGrid(
     labels: Map<AppKey, AppInfo>,
     config: LayoutConfig,
     onRemove: (Long) -> Unit,
+    onOpenFolder: (HomeItem, Rect) -> Unit,
+    onEditFolder: (HomeItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val drag = LocalDragController.current
@@ -50,19 +53,31 @@ fun HomeGrid(
         val cellW = maxWidth / config.columns
         val cellH = maxHeight / config.rows
         items.forEach { item ->
-            val app = item.appKey ?: return@forEach
             key(item.id) {
-                HomeIcon(
-                    item = item,
-                    app = app,
-                    info = labels[app],
-                    source = DragSource.HOME,
-                    showLabel = true,
-                    onRemove = { onRemove(item.id) },
-                    modifier = Modifier
-                        .offset(x = cellW * item.x, y = cellH * item.y)
-                        .size(cellW * item.spanX, cellH * item.spanY),
-                )
+                val itemModifier = Modifier
+                    .offset(x = cellW * item.x, y = cellH * item.y)
+                    .size(cellW * item.spanX, cellH * item.spanY)
+                when (val content = item.content) {
+                    is ItemContent.App -> HomeIcon(
+                        item = item,
+                        app = content.key,
+                        info = labels[content.key],
+                        source = DragSource.HOME,
+                        showLabel = true,
+                        onRemove = { onRemove(item.id) },
+                        modifier = itemModifier,
+                    )
+                    is ItemContent.Folder -> FolderIcon(
+                        item = item,
+                        folder = content,
+                        source = DragSource.HOME,
+                        showLabel = true,
+                        onOpen = { anchor -> onOpenFolder(item, anchor) },
+                        onEdit = { onEditFolder(item) },
+                        onRemove = { onRemove(item.id) },
+                        modifier = itemModifier,
+                    )
+                }
             }
         }
     }

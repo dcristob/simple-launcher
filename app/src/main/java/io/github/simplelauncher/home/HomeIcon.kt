@@ -37,6 +37,8 @@ import io.github.simplelauncher.layout.ItemContent
 import io.github.simplelauncher.drag.DragSource
 import io.github.simplelauncher.drag.DragSubject
 import io.github.simplelauncher.drag.LocalDragController
+import io.github.simplelauncher.folder.HoverRing
+import io.github.simplelauncher.folder.rememberMergeHover
 import io.github.simplelauncher.icons.rememberAppIcon
 import io.github.simplelauncher.layout.HomeItem
 import io.github.simplelauncher.ui.AppMenu
@@ -61,6 +63,7 @@ fun HomeIcon(
     var menuOpen by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     val beingDragged = drag.subject?.itemId == item.id
+    val hovered = rememberMergeHover(drag, item)
 
     Box(modifier.alpha(if (beingDragged) 0.3f else 1f), contentAlignment = Alignment.Center) {
         Column(
@@ -80,22 +83,13 @@ fun HomeIcon(
                 onDragCancel = drag::cancel,
             ),
         ) {
-            Box(Modifier.size(iconSize)) {
+            Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) {
+                if (hovered) HoverRing()
                 icon?.let { Image(it, contentDescription = info?.label, modifier = Modifier.size(iconSize)) }
             }
             if (showLabel) {
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    text = info?.label.orEmpty(),
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        shadow = Shadow(Color.Black.copy(alpha = 0.7f), blurRadius = 6f),
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 2.dp),
-                )
+                IconLabel(info?.label.orEmpty())
             }
         }
         AppMenu(
@@ -114,4 +108,20 @@ fun HomeIcon(
             )
         }
     }
+}
+
+/** An icon's label over the wallpaper: one white line with a shadow. */
+@Composable
+fun IconLabel(text: String) {
+    Text(
+        text = text,
+        color = Color.White,
+        style = MaterialTheme.typography.bodySmall.copy(
+            shadow = Shadow(Color.Black.copy(alpha = 0.7f), blurRadius = 6f),
+        ),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(horizontal = 2.dp),
+    )
 }

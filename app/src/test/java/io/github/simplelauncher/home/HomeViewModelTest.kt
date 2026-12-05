@@ -88,4 +88,47 @@ class HomeViewModelTest {
         val x = repo.items.first().single { it.appKey == key("com.x") }
         assertEquals(1 to Cell(1, 0), x.page to Cell(x.x, x.y))
     }
+
+    private suspend fun folderOf(vararg pkgs: String) {
+        repo.drop(null, key(pkgs[0]), desk(0, 0))
+        for (p in pkgs.drop(1)) repo.drop(null, key(p), desk(0, 0), center = true)
+    }
+
+    private fun ItemContent.names() = (this as ItemContent.Folder).entries.map { it.app.packageName }
+
+    @Test
+    fun folderEntriesHideUnresolvableApps() = runTest {
+        apps.value = listOf(AppInfo(key("a"), "A"), AppInfo(key("b"), "B"))
+        folderOf("a", "gone", "b")
+        val vm = HomeViewModel(repo, apps)
+        assertEquals(listOf("a", "b"), vm.items.first { it.isNotEmpty() }.single().content.names())
+        assertEquals(listOf("a", "gone", "b"), repo.items.first().single().content.names())
+    }
+
+    @Test
+    fun folderWithNoResolvableAppIsHidden() = runTest {
+        folderOf("gone1", "gone2")
+        repo.drop(null, key("com.x"), desk(3, 3))
+        val vm = HomeViewModel(repo, apps)
+        assertEquals(listOf(key("com.x")), vm.items.first { it.isNotEmpty() }.map { it.appKey })
+        assertEquals(2, repo.items.first().size)
+    }
+
+    @Test
+    fun onDrop_centerCreatesFolder() = runTest {
+        repo.drop(null, key("com.y"), desk(0, 0))
+        val vm = HomeViewModel(repo, apps)
+        vm.applyDrop(DragSubject(ItemContent.App(key("com.x")), null, DragSource.DRAWER), DropResult.OnCell(desk(0, 0), center = true)) {}
+        assertEquals(listOf("com.y", "com.x"), repo.items.first().single().content.names())
+    }
+
+    @Test
+    fun onDrop_inFolderReorders() = runTest {
+        folderOf("a", "b", "c")
+        val folder = repo.items.first().single()
+        val c = (folder.content as ItemContent.Folder).entries.last()
+        val vm = HomeViewModel(repo, apps)
+        vm.applyDrop(DragSubject(ItemContent.App(c.app), c.id, DragSource.FOLDER), DropResult.InFolder(folder.id, 0)) {}
+        assertEquals(listOf("c", "a", "b"), repo.items.first().single().content.names())
+    }
 }

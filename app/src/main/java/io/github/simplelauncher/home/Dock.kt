@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
@@ -19,7 +20,8 @@ import io.github.simplelauncher.drag.DockZone
 import io.github.simplelauncher.drag.DragSource
 import io.github.simplelauncher.drag.LocalDragController
 import io.github.simplelauncher.layout.HomeItem
-import io.github.simplelauncher.layout.appKey
+import io.github.simplelauncher.layout.ItemContent
+import io.github.simplelauncher.folder.FolderIcon
 
 private val DOCK_HEIGHT = 88.dp
 
@@ -30,6 +32,8 @@ fun Dock(
     labels: Map<AppKey, AppInfo>,
     slots: Int,
     onRemove: (Long) -> Unit,
+    onOpenFolder: (HomeItem, Rect) -> Unit,
+    onEditFolder: (HomeItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val drag = LocalDragController.current
@@ -43,19 +47,31 @@ fun Dock(
     ) {
         val slotW = maxWidth / slots
         items.forEach { item ->
-            val app = item.appKey ?: return@forEach
             key(item.id) {
-                HomeIcon(
-                    item = item,
-                    app = app,
-                    info = labels[app],
-                    source = DragSource.DOCK,
-                    showLabel = false,
-                    onRemove = { onRemove(item.id) },
-                    modifier = Modifier
-                        .offset(x = slotW * item.x)
-                        .size(slotW, DOCK_HEIGHT),
-                )
+                val itemModifier = Modifier
+                    .offset(x = slotW * item.x)
+                    .size(slotW, DOCK_HEIGHT)
+                when (val content = item.content) {
+                    is ItemContent.App -> HomeIcon(
+                        item = item,
+                        app = content.key,
+                        info = labels[content.key],
+                        source = DragSource.DOCK,
+                        showLabel = false,
+                        onRemove = { onRemove(item.id) },
+                        modifier = itemModifier,
+                    )
+                    is ItemContent.Folder -> FolderIcon(
+                        item = item,
+                        folder = content,
+                        source = DragSource.DOCK,
+                        showLabel = false,
+                        onOpen = { anchor -> onOpenFolder(item, anchor) },
+                        onEdit = { onEditFolder(item) },
+                        onRemove = { onRemove(item.id) },
+                        modifier = itemModifier,
+                    )
+                }
             }
         }
     }

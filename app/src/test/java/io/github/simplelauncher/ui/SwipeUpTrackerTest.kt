@@ -40,4 +40,18 @@ class SwipeUpTrackerTest {
         t.reset()
         assertTrue(t.onMove(Offset(0f, -20f)))
     }
+
+    @Test fun longPressBeforeDecisionRejects() {
+        assertFalse(t.onMove(Offset(0f, -3f)))
+        t.onLongPress()
+        assertFalse(t.onMove(Offset(0f, -80f)))
+        assertFalse(t.onUp(Offset(0f, -80f)))
+    }
+
+    @Test fun longPressAfterClaimKeepsClaim() {
+        assertTrue(t.onMove(Offset(0f, -20f)))
+        t.onLongPress()
+        assertTrue(t.onMove(Offset(0f, -70f)))
+        assertTrue(t.onUp(Offset(0f, -70f)))
+    }
 }

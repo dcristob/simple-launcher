@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalDensity
@@ -35,6 +36,7 @@ import io.github.simplelauncher.drag.DragOverlay
 import io.github.simplelauncher.drag.LocalDragController
 import io.github.simplelauncher.drag.RemoveTarget
 import io.github.simplelauncher.layout.Container
+import io.github.simplelauncher.layout.HomeItem
 import io.github.simplelauncher.layout.LayoutConfig
 import io.github.simplelauncher.ui.appContainer
 import kotlinx.coroutines.delay
@@ -55,6 +57,8 @@ fun HomeScreen(
     pagerState: PagerState,
     onOpenDrawer: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenFolder: (HomeItem, Rect) -> Unit = { _, _ -> },
+    onEditFolder: (HomeItem) -> Unit = {},
     config: LayoutConfig = LayoutConfig(),
 ) {
     val drag = LocalDragController.current
@@ -117,6 +121,8 @@ fun HomeScreen(
                     labels = labels,
                     config = config,
                     onRemove = viewModel::remove,
+                    onOpenFolder = onOpenFolder,
+                    onEditFolder = onEditFolder,
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )
             }
@@ -126,6 +132,8 @@ fun HomeScreen(
                 labels = labels,
                 slots = config.dockSlots,
                 onRemove = viewModel::remove,
+                onOpenFolder = onOpenFolder,
+                onEditFolder = onEditFolder,
                 modifier = Modifier.padding(horizontal = 8.dp),
             )
         }

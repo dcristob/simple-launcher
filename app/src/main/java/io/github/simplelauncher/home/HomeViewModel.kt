@@ -12,7 +12,9 @@ import io.github.simplelauncher.apps.AppKey
 import io.github.simplelauncher.drag.DragSubject
 import io.github.simplelauncher.drag.DropResult
 import io.github.simplelauncher.layout.HomeItem
+import io.github.simplelauncher.layout.ItemContent
 import io.github.simplelauncher.layout.LayoutRepository
+import io.github.simplelauncher.layout.SwipeAction
 import io.github.simplelauncher.layout.appKey
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,11 +24,21 @@ import kotlinx.coroutines.launch
 
 class HomeViewModel(private val layout: LayoutRepository, apps: StateFlow<List<AppInfo>>) : ViewModel() {
 
-    /** Layout items whose app currently resolves. Unresolvable ones stay in the database, just hidden. */
+    /**
+     * Layout items whose app currently resolves; folders show only their resolvable apps, and a
+     * folder with none is left out. Unresolvable ones stay in the database, just hidden.
+     */
     val items: StateFlow<List<HomeItem>> =
         combine(layout.items, apps) { items, appList ->
             val known = appList.mapTo(HashSet()) { it.key }
-            items.filter { it.appKey in known }
+            items.mapNotNull { item ->
+                when (val content = item.content) {
+                    is ItemContent.App -> item.takeIf { content.key in known }
+                    is ItemContent.Folder -> content.entries.filter { it.app in known }
+                        .takeIf { it.isNotEmpty() }
+                        ?.let { item.copy(content = content.copy(entries = it)) }
+                }
+            }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val pageCount: StateFlow<Int> = layout.pageCount.stateIn(viewModelScope, SharingStarted.Eagerly, 1)
@@ -39,15 +51,21 @@ class HomeViewModel(private val layout: LayoutRepository, apps: StateFlow<List<A
         viewModelScope.launch { applyAddToHome(app, page) }
     }
 
+    fun updateFolder(folderId: Long, name: String, swipe: SwipeAction, coverMode: Boolean) {
+        viewModelScope.launch { layout.updateFolder(folderId, name, swipe, coverMode) }
+    }
+
     fun remove(id: Long) {
         viewModelScope.launch { layout.remove(id) }
     }
 
     suspend fun applyDrop(subject: DragSubject, result: DropResult, onRejected: () -> Unit) {
         when (result) {
-            DropResult.Nothing, is DropResult.InFolder -> Unit
+            DropResult.Nothing -> Unit
             DropResult.Remove -> subject.itemId?.let { layout.remove(it) }
-            is DropResult.OnCell -> if (!layout.drop(subject.itemId, subject.content.appKey, result.target)) onRejected()
+            is DropResult.OnCell ->
+                if (!layout.drop(subject.itemId, subject.content.appKey, result.target, result.center)) onRejected()
+            is DropResult.InFolder -> subject.itemId?.let { layout.moveInFolder(it, result.rank) }
         }
     }
 
