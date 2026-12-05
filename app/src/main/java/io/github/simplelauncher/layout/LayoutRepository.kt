@@ -68,6 +68,28 @@ class LayoutRepository(private val db: LauncherDatabase, private val config: Lay
         trimEmptyTrailingPagesInTx()
     }
 
+    /**
+     * Brings the layout in line with what is installed: deletes entries whose app is gone, re-points
+     * entries whose launcher activity moved, and keeps anything that can't be checked right now.
+     * [check] may do binder calls; it runs before the (single) write transaction.
+     */
+    suspend fun reconcile(check: suspend (AppKey) -> AppPresence) {
+        val verdicts = currentItems().map { it to check(it.app) }
+        if (verdicts.all { (_, v) -> v == AppPresence.Present || v == AppPresence.Unknown }) return
+        db.withTransaction {
+            val stillThere = currentItems().mapTo(HashSet()) { it.id }
+            for ((item, verdict) in verdicts) {
+                if (item.id !in stillThere) continue
+                when (verdict) {
+                    AppPresence.Missing -> dao.delete(item.id)
+                    is AppPresence.Moved -> dao.updateApp(item.id, verdict.to.flatten(), verdict.to.packageName, verdict.to.userSerial)
+                    AppPresence.Present, AppPresence.Unknown -> Unit
+                }
+            }
+            trimEmptyTrailingPagesInTx()
+        }
+    }
+
     suspend fun trimEmptyTrailingPages() = db.withTransaction { trimEmptyTrailingPagesInTx() }
 
     private suspend fun trimEmptyTrailingPagesInTx() {

@@ -54,9 +54,17 @@ fun Modifier.longPressDrag(
                 try {
                     while (true) {
                         val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == pressed.id } ?: break
+                        val change = event.changes.firstOrNull { it.id == pressed.id }
+                        if (change == null) {
+                            if (dragging) dragCancel()
+                            break
+                        }
                         if (!change.pressed) {
-                            if (dragging) dragEnd()
+                            // A real finger-up reaches us unconsumed. A system cancel (rotation, screen
+                            // off, focus loss) arrives as an already-consumed "up": never commit that.
+                            if (dragging) {
+                                if (change.isConsumed) dragCancel() else dragEnd()
+                            }
                             break
                         }
                         if (!dragging && (change.position - pressed.position).getDistance() > viewConfiguration.touchSlop) {

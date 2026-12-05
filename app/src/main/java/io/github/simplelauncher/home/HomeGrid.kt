@@ -9,7 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import io.github.simplelauncher.apps.AppInfo
 import io.github.simplelauncher.apps.AppKey
@@ -37,7 +39,11 @@ fun HomeGrid(
         modifier
             .fillMaxSize()
             .onGloballyPositioned {
-                drag.register(zoneKey, GridZone(it.boundsInWindow(), page, config.columns, config.rows))
+                // Unclipped bounds: while the pager animates, the clipped box would be narrower than the
+                // grid and map the finger to the wrong column.
+                val topLeft = it.positionInWindow()
+                val bounds = Rect(topLeft, Size(it.size.width.toFloat(), it.size.height.toFloat()))
+                drag.register(zoneKey, GridZone(bounds, page, config.columns, config.rows))
             },
     ) {
         val cellW = maxWidth / config.columns

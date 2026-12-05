@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
+import io.github.simplelauncher.layout.AppPresence
 import android.os.UserHandle
 import android.os.UserManager
 import androidx.core.content.ContextCompat
@@ -78,5 +80,25 @@ class LauncherAppsSource(private val context: Context) : AppSource {
         }
         launcherApps.registerCallback(callback)
         awaitClose { launcherApps.unregisterCallback(callback) }
+    }
+
+    override fun presence(key: AppKey): AppPresence {
+        val user = userManager.getUserForSerialNumber(key.userSerial) ?: return AppPresence.Missing
+        if (userManager.isQuietModeEnabled(user) || !userManager.isUserUnlocked(user)) return AppPresence.Unknown
+        val activities = runCatching { launcherApps.getActivityList(key.packageName, user) }.getOrNull()
+            ?: return AppPresence.Unknown
+        if (activities.any { it.componentName.className == key.className }) return AppPresence.Present
+        activities.firstOrNull()?.let {
+            return AppPresence.Moved(AppKey(key.packageName, it.componentName.className, key.userSerial))
+        }
+        val installed = try {
+            launcherApps.getApplicationInfo(key.packageName, 0, user)
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        } catch (_: RuntimeException) {
+            return AppPresence.Unknown
+        }
+        return if (installed) AppPresence.Unknown else AppPresence.Missing
     }
 }

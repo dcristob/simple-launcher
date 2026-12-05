@@ -129,3 +129,44 @@ class LayoutRepositoryTest {
         assertEquals(listOf(0L), items().map { it.app.userSerial })
     }
 }
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35])
+class LayoutReconcileTest {
+    private lateinit var db: LauncherDatabase
+    private lateinit var repo: LayoutRepository
+
+    @Before fun setUp() {
+        db = inMemoryDb()
+        repo = LayoutRepository(db)
+    }
+
+    @After fun tearDown() = db.close()
+
+    @Test
+    fun reconcile_removesMissingRemapsMovedKeepsUnknown() = runTest {
+        repo.addApp(key("present"), 0)
+        repo.addApp(key("missing"), 0)
+        repo.addApp(key("moved"), 0)
+        repo.addApp(key("paused", user = 10), 0)
+        val movedTo = io.github.simplelauncher.apps.AppKey("moved", "moved.NewMain", 0)
+        repo.reconcile { k ->
+            when (k.packageName) {
+                "present" -> AppPresence.Present
+                "missing" -> AppPresence.Missing
+                "moved" -> AppPresence.Moved(movedTo)
+                else -> AppPresence.Unknown
+            }
+        }
+        val keys = repo.items.first().map { it.app }.toSet()
+        assertEquals(setOf(key("present"), movedTo, key("paused", user = 10)), keys)
+    }
+
+    @Test
+    fun reconcile_trimsPagesLeftEmpty() = runTest {
+        repo.drop(null, key("missing"), DropTarget(Container.DESKTOP, 1, Cell(0, 0)))
+        assertEquals(2, repo.pageCount.first())
+        repo.reconcile { AppPresence.Missing }
+        assertEquals(1, repo.pageCount.first())
+    }
+}

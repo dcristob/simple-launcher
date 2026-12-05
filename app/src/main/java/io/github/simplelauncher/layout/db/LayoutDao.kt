@@ -20,6 +20,9 @@ interface LayoutDao {
     @Query("UPDATE home_items SET container = :container, page = :page, x = :x, y = :y WHERE id = :id")
     suspend fun move(id: Long, container: String, page: Int, x: Int, y: Int)
 
+    @Query("UPDATE home_items SET appKey = :appKey, packageName = :packageName, userSerial = :userSerial WHERE id = :id")
+    suspend fun updateApp(id: Long, appKey: String, packageName: String, userSerial: Long)
+
     @Query("DELETE FROM home_items WHERE id = :id")
     suspend fun delete(id: Long)
 

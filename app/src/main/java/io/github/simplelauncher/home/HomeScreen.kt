@@ -75,6 +75,10 @@ fun HomeScreen(
 
         // Flip pages while an icon is held at a screen edge.
         LaunchedEffect(drag.isDragging) {
+            // When a drag ends mid-flip the flip is cancelled: settle on the nearest page.
+            if (!drag.isDragging && pagerState.currentPageOffsetFraction != 0f) {
+                pagerState.animateScrollToPage(pagerState.currentPage)
+            }
             while (drag.isDragging) {
                 delay(EDGE_POLL_MS)
                 val dir = drag.edgeHover(screenWidth, edgePx)

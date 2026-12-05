@@ -19,6 +19,7 @@ class AppRepositoryResilienceTest {
         }
         override fun changes(): Flow<String?> = changes
         override fun removals(): Flow<PackageRemoval> = kotlinx.coroutines.flow.emptyFlow()
+        override fun presence(key: AppKey) = io.github.simplelauncher.layout.AppPresence.Present
     }
 
     @Test

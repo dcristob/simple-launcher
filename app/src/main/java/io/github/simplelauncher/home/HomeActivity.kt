@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -28,10 +29,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.Lifecycle
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -66,19 +68,18 @@ class HomeActivity : ComponentActivity() {
                 var drawerState by rememberSaveable(stateSaver = DrawerStateSaver) { mutableStateOf(DrawerState.CLOSED) }
                 val drawerOpen = drawerState == DrawerState.OPEN
                 val pageCount by homeViewModel.pageCount.collectAsStateWithLifecycle()
-                // Keeps the page an item was dropped on until the stored page count includes it.
-                var holdPages by remember { mutableIntStateOf(0) }
-                LaunchedEffect(pageCount) { if (pageCount >= holdPages) holdPages = 0 }
-                val pagerState = rememberPagerState { pagerPageCount(pageCount, dragController.isDragging, holdPages) }
+                val pageHold = remember { PageHold() }
+                LaunchedEffect(pageCount) { pageHold.onStoredPagesChanged(pageCount) }
+                val pagerState = rememberPagerState { pagerPageCount(pageCount, dragController.isDragging, pageHold.pages) }
                 // Set when a drag leaves the drawer, so the drawer stays invisible while it closes.
                 var drawerHiddenByDrag by remember { mutableStateOf(false) }
                 SideEffect {
                     dragController.onDrop = { subject, result ->
                         if (result is DropResult.OnCell && result.target.container == Container.DESKTOP) {
-                            holdPages = result.target.page + 1
+                            pageHold.onDrop(result.target.page, pageCount)
                         }
                         homeViewModel.onDrop(subject, result) {
-                            holdPages = 0
+                            pageHold.onRejected()
                             Toast.makeText(this@HomeActivity, R.string.drop_no_room, Toast.LENGTH_SHORT).show()
                         }
                     }
@@ -93,12 +94,21 @@ class HomeActivity : ComponentActivity() {
                     if (!dragController.isDragging && drawerState == DrawerState.DRAGGING_OUT) closeDrawer()
                 }
 
-                // Home while home: close the drawer, or go back to the first page.
+                // Home: close the drawer, or (only when already on home) go back to the first page.
+                // Read state through rememberUpdatedState: the listener outlives this composition.
+                val currentDrawerOpen by rememberUpdatedState(drawerOpen)
+                val currentCloseDrawer by rememberUpdatedState(closeDrawer)
                 DisposableEffect(Unit) {
                     val listener = Consumer<Intent> { intent ->
                         if (!intent.hasCategory(Intent.CATEGORY_HOME)) return@Consumer
+                        // onNewIntent arrives before onResume when coming back from another app.
+                        val alreadyHome = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
                         dragController.cancel()
-                        if (drawerOpen) closeDrawer() else scope.launch { pagerState.animateScrollToPage(0) }
+                        when (homeIntentAction(currentDrawerOpen, alreadyHome)) {
+                            HomeAction.CLOSE_DRAWER -> currentCloseDrawer()
+                            HomeAction.FIRST_PAGE -> scope.launch { pagerState.animateScrollToPage(0) }
+                            HomeAction.NONE -> Unit
+                        }
                     }
                     addOnNewIntentListener(listener)
                     onDispose { removeOnNewIntentListener(listener) }
@@ -130,7 +140,8 @@ class HomeActivity : ComponentActivity() {
                         AnimatedVisibility(
                             visible = drawerState != DrawerState.CLOSED,
                             enter = slideInVertically { it } + fadeIn(),
-                            exit = slideOutVertically { it } + fadeOut(),
+                            // A drawer hidden by a drag-out vanishes at once, so it never catches taps.
+                            exit = if (drawerHiddenByDrag) ExitTransition.None else slideOutVertically { it } + fadeOut(),
                         ) {
                             DrawerScreen(
                                 viewModel = drawerViewModel,

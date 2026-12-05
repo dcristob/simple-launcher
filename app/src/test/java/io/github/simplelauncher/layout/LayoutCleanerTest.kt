@@ -27,7 +27,8 @@ class LayoutCleanerTest {
 
     @After fun tearDown() = db.close()
 
-    private fun startCleaner(scope: kotlinx.coroutines.CoroutineScope) = LayoutCleaner(source, repo, scope).start()
+    private fun kotlinx.coroutines.test.TestScope.startCleaner(scope: kotlinx.coroutines.CoroutineScope) =
+        LayoutCleaner(source, repo, scope, kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)).start()
 
     @Test
     fun uninstallRemovesItems() = runTest {
@@ -58,5 +59,23 @@ class LayoutCleanerTest {
         source.emitRemoval("com.x", 10)
         testScheduler.advanceUntilIdle()
         assertEquals(listOf(0L), repo.items.first().map { it.app.userSerial })
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35])
+class LayoutCleanerReconcileTest {
+    @Test
+    fun startReconcilesAgainstSource() = runTest {
+        val db = inMemoryDb()
+        val repo = LayoutRepository(db)
+        repo.addApp(key("ghost"), 0)
+        repo.addApp(key("real"), 0)
+        val source = FakeAppSource(mutableListOf()).apply { presence["ghost"] = io.github.simplelauncher.layout.AppPresence.Missing }
+        LayoutCleaner(source, repo, backgroundScope, kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)).start()
+        testScheduler.advanceUntilIdle()
+        // Room commits on its own executor: wait for the emission rather than the test scheduler.
+        assertEquals(listOf("real"), repo.items.first { it.size == 1 }.map { it.app.packageName })
+        db.close()
     }
 }

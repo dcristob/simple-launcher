@@ -11,6 +11,10 @@ class FakeAppSource(val list: MutableList<AppInfo>) : AppSource {
     override fun changes(): Flow<String?> = changeFlow
     override fun removals(): Flow<PackageRemoval> = removalFlow
 
+    /** Presence per package name; unlisted packages are Present. */
+    val presence = mutableMapOf<String, io.github.simplelauncher.layout.AppPresence>()
+    override fun presence(key: AppKey) = presence[key.packageName] ?: io.github.simplelauncher.layout.AppPresence.Present
+
     suspend fun emitChange(pkg: String? = null) = changeFlow.emit(pkg)
     suspend fun emitRemoval(pkg: String, userSerial: Long) = removalFlow.emit(PackageRemoval(pkg, userSerial))
 }

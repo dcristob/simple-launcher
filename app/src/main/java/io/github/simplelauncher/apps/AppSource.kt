@@ -1,5 +1,6 @@
 package io.github.simplelauncher.apps
 
+import io.github.simplelauncher.layout.AppPresence
 import kotlinx.coroutines.flow.Flow
 
 /** Where launchable apps come from. Abstracted so the app list logic is testable on the JVM. */
@@ -18,6 +19,9 @@ interface AppSource {
      * work profile never emit here, so home icons survive them.
      */
     fun removals(): Flow<PackageRemoval>
+
+    /** Whether [key] still exists. Blocking (binder calls); call off the main thread. */
+    fun presence(key: AppKey): AppPresence
 }
 
 data class PackageRemoval(val packageName: String, val userSerial: Long)
