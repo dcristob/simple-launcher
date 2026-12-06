@@ -188,7 +188,7 @@ private fun backupViewModel(container: io.github.simplelauncher.AppContainer, re
         exportTo = { uri ->
             try {
                 withContext(Dispatchers.IO) {
-                    (resolver.openOutputStream(uri, "wt") ?: throw java.io.IOException("no stream")).use { container.backup.export(it) }
+                    openForExport { mode -> resolver.openOutputStream(uri, mode) }.use { container.backup.export(it) }
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.IO) { runCatching { DocumentsContract.deleteDocument(resolver, uri) } }

@@ -210,4 +210,15 @@ class BackupRestoreTest {
         assertEquals("com.gone", p.settings["icons.pack"])
         assertNull(plan(backup(settings = mapOf("icons.pack" to SettingValue.Str("com.here")))).report.missingIconPack)
     }
+
+    @Test fun dockOverflowGoesToDefaultPage() = runTest {
+        val dock = (0..4).map { BackupItem.App(Container.DOCK, 0, it, 0, ref("d$it")) }
+        val p = plan(
+            backup(dock, settings = mapOf("dock.slots" to SettingValue.Int(3), "home.defaultPage" to SettingValue.Int(1)), pageCount = 3),
+        )
+        val r = rows(p, LayoutConfig(columns = 5, rows = 6, dockSlots = 3))
+        val moved = r.items.filter { it.container == Container.DESKTOP.name }
+        assertEquals(setOf("d3", "d4"), moved.map { it.packageName }.toSet())
+        assertTrue(moved.all { it.page == 1 })
+    }
 }

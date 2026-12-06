@@ -171,7 +171,7 @@ object NovaMapper {
         val x = cell(row.cellX)
         return if (row.container == DOCK) {
             // Later Nova dock pages continue past the last slot; LayoutFit moves them as dock overflow.
-            Place(Container.DOCK, 0, row.screen * dockColumns + x, 0)
+            Place(Container.DOCK, 0, (row.screen * dockColumns + x).coerceAtMost(MAX_CELL), 0)
         } else {
             if (row.screen >= pageCount) return null
             Place(Container.DESKTOP, row.screen, x, cell(row.cellY))
@@ -183,7 +183,8 @@ object NovaMapper {
     /** Half cells: spans ceil (a 4.5-wide widget becomes 5 wide). */
     private fun span(v: Double): Int = if (v.isNaN()) 1 else ceil(v).toInt().coerceIn(1, BackupJson.MAX_SPAN)
 
-    private const val MAX_CELL = 1_000
+    /** The largest cell a backup may hold; LayoutFit moves anything past the grid. */
+    private const val MAX_CELL = BackupJson.MAX_SPAN - 1
 
     private fun profile(id: Long?): ProfileKind = if (id == null || id == -1L || id == 0L) ProfileKind.PERSONAL else ProfileKind.WORK
 

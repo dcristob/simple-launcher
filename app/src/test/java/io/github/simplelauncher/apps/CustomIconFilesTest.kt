@@ -103,4 +103,14 @@ class CustomIconFilesTest {
         files.sweep(setOf("a.png"))
         assertEquals(listOf("a.png"), dir.list()!!.toList())
     }
+
+    /** A thin, tall image is sampled on its long side too, so decoding it can't take huge memory. */
+    @Test fun sampleSizeBoundsBothSides() {
+        assertEquals(2, CustomIconFiles.sampleSize(1000, 500))
+        val tall = CustomIconFiles.sampleSize(1, 300_000)
+        assertTrue(300_000 / tall <= CustomIconFiles.MAX_DECODE_PX)
+        val huge = CustomIconFiles.sampleSize(50_000, 40_000)
+        assertTrue(50_000 / huge <= CustomIconFiles.MAX_DECODE_PX && 40_000 / huge <= CustomIconFiles.MAX_DECODE_PX)
+        assertNotNull(files.import(png(4, 20_000).inputStream()))
+    }
 }

@@ -161,31 +161,37 @@ class BackupManager(
      */
     suspend fun apply(ready: ReadyImport): ImportReport = withContext(io) {
         writer.exclusive {
-            saveBeforeImport()
-            iconFilesLock.withLock {
-                val plan = ready.plan
-                val saved = HashMap<String, String>()
-                try {
-                    for (name in imagesOf(plan)) {
-                        val bytes = ready.images[name] ?: continue
-                        iconFiles.import(ByteArrayInputStream(bytes))?.let { saved[name] = it }
-                    }
-                    val config = BackupRestore.layoutConfig(plan)
-                    store.replace { firstId ->
-                        BackupRestore.toRows(plan, config, firstId, saved).also { rows ->
-                            // Journaled inside the transaction, tagged with its rows: see PendingSettings.
-                            pending.write(plan.settings, firstId, rows.items.size)
+            // Becomes the undo copy only once the import is committed: a failed import keeps the old one.
+            val current = saveBeforeImport()
+            try {
+                iconFilesLock.withLock {
+                    val plan = ready.plan
+                    val saved = HashMap<String, String>()
+                    try {
+                        for (name in imagesOf(plan)) {
+                            val bytes = ready.images[name] ?: continue
+                            iconFiles.import(ByteArrayInputStream(bytes))?.let { saved[name] = it }
                         }
+                        val config = BackupRestore.layoutConfig(plan)
+                        store.replace { firstId ->
+                            BackupRestore.toRows(plan, config, firstId, saved).also { rows ->
+                                // Journaled inside the transaction, tagged with its rows: see PendingSettings.
+                                pending.write(plan.settings, firstId, rows.items.size)
+                            }
+                        }
+                    } catch (e: Exception) {
+                        saved.values.forEach { runCatching { iconFiles.delete(it) } }
+                        pending.delete()
+                        if (e is CancellationException) throw e
+                        throw BackupException(BackupError.WRITE_FAILED, e)
                     }
-                } catch (e: Exception) {
-                    saved.values.forEach { runCatching { iconFiles.delete(it) } }
-                    pending.delete()
-                    if (e is CancellationException) throw e
-                    throw BackupException(BackupError.WRITE_FAILED, e)
+                    current.renameTo(beforeImport)
+                    val written = finishSettings() || finishSettings()
+                    sweepLocked()
+                    ready.plan.report.copy(settingsPending = !written)
                 }
-                val written = finishSettings() || finishSettings()
-                sweepLocked()
-                ready.plan.report.copy(settingsPending = !written)
+            } finally {
+                current.delete()
             }
         }
     }
@@ -221,8 +227,8 @@ class BackupManager(
         }
     }
 
-    /** Exports the current setup to `before-import.zip` (via a temp file), or throws SAVE_CURRENT_FAILED. */
-    private suspend fun saveBeforeImport() {
+    /** Exports the current setup to `before-import.zip.tmp` and returns it, or throws SAVE_CURRENT_FAILED. */
+    private suspend fun saveBeforeImport(): File {
         val tmp = File(backupsDir, "$BEFORE_IMPORT.tmp")
         try {
             backupsDir.mkdirs()
@@ -230,8 +236,9 @@ class BackupManager(
                 export(out)
                 out.fd.sync()
             }
-            if (!tmp.renameTo(beforeImport)) throw IOException("rename failed")
+            return tmp
         } catch (e: CancellationException) {
+            tmp.delete()
             throw e
         } catch (e: Exception) {
             tmp.delete()

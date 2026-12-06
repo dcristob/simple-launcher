@@ -284,4 +284,18 @@ class BackupManagerTest {
         assertEquals(4 to 5, ready.preview.columns to ready.preview.rows)
         assertEquals(1_765_000_000_000, ready.preview.createdAt)
     }
+
+    @Test fun failedImportKeepsUndoCopy() = runTest {
+        seedOld()
+        val m = old.manager()
+        m.apply(m.read(ByteArrayInputStream(otherBackup())))
+        val broken = object : SnapshotStore(old.db) {
+            override suspend fun replace(build: (Long) -> DbSnapshot): DbSnapshot = throw IllegalStateException("disk I/O")
+        }
+        val failing = old.manager(store = broken)
+        expectError(BackupError.WRITE_FAILED) { failing.apply(failing.read(ByteArrayInputStream(otherBackup()))) }
+        // The undo copy is still the setup from before the first import (a, b, c), not the current one.
+        assertEquals(3, m.readBeforeImport().preview.apps)
+        assertFalse(File(old.backupsDir, "before-import.zip.tmp").exists())
+    }
 }

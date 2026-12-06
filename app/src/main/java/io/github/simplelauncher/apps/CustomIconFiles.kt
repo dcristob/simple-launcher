@@ -26,8 +26,7 @@ class CustomIconFiles(private val dir: File) {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        var sample = 1
-        while (min(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_PX) sample *= 2
+        val sample = sampleSize(bounds.outWidth, bounds.outHeight)
         val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
             ?: return null
         val side = min(decoded.width, decoded.height)
@@ -81,6 +80,20 @@ class CustomIconFiles(private val dir: File) {
         private val NAME = Regex("""[A-Za-z0-9-]+\.png""")
 
         /** Whether [name] is one this class could have made: a plain name, no path. */
+        /** No side is decoded larger than this, so a thin, very tall image can't take huge memory. */
+        const val MAX_DECODE_PX = 4096
+
+        /**
+         * The power-of-two `inSampleSize` for a [width]×[height] image: as large as keeps the short side
+         * at least [MAX_PX], and at least large enough that both sides decode to [MAX_DECODE_PX] or less.
+         */
+        fun sampleSize(width: Int, height: Int): Int {
+            var sample = 1
+            while (minOf(width, height) / (sample * 2) >= MAX_PX) sample *= 2
+            while (maxOf(width, height) / sample > MAX_DECODE_PX) sample *= 2
+            return sample
+        }
+
         fun isValidName(name: String): Boolean = NAME.matches(name)
     }
 }

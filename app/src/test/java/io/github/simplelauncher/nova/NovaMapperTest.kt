@@ -217,6 +217,11 @@ class NovaMapperTest {
         assertEquals(2, r.summary.otherItems)
     }
 
+    @Test fun farCellsStayInBackupRange() {
+        val r = map(listOf(app(1, -100, 0, 500.0, 0.0, "com.example.a"), app(2, -101, 40, 3.0, 0.0, "com.example.b")))
+        assertEquals(listOf(BackupJson.MAX_SPAN - 1, BackupJson.MAX_SPAN - 1), r.backup.items.map { it.x })
+    }
+
     @Test fun drawerFoldersPassedThrough() {
         assertEquals(7, map(emptyList(), drawerFolders = 7).summary.drawerFolders)
     }

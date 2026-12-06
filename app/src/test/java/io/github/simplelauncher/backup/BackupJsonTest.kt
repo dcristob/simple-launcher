@@ -149,4 +149,10 @@ class BackupJsonTest {
         val deep = "{\"a\":".repeat(100_000)
         assertError(BackupError.DAMAGED) { BackupJson.decode(deep) }
     }
+
+    @Test fun folderAppsCountTowardMaxItems() {
+        val app = JSONObject().put("package", "p").put("class", "p.Main").put("profile", "PERSONAL")
+        val json = withFolder { folder -> folder.put("apps", JSONArray().apply { repeat(BackupJson.MAX_ITEMS) { put(app) } }) }
+        assertError(BackupError.TOO_LARGE) { BackupJson.decode(json) }
+    }
 }

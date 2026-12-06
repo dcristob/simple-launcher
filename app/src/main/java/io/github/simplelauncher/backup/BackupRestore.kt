@@ -189,8 +189,13 @@ object BackupRestore {
     }
 
     /** The grid and dock size the plan's settings ask for. */
-    fun layoutConfig(plan: RestorePlan): LayoutConfig =
-        AppearanceCodec.read(mutablePreferencesOf().apply { with(SettingsCodec) { plan.settings.forEach { (k, v) -> putValue(k, v) } } }).layout
+    fun layoutConfig(plan: RestorePlan): LayoutConfig = appearance(plan).layout
+
+    /** The default home page the plan's settings ask for: where dock overflow goes. */
+    private fun defaultPage(plan: RestorePlan): Int = appearance(plan).general.defaultPage
+
+    private fun appearance(plan: RestorePlan) =
+        AppearanceCodec.read(mutablePreferencesOf().apply { with(SettingsCodec) { plan.settings.forEach { (k, v) -> putValue(k, v) } } })
 
     /**
      * The rows to store: ids from [firstId] up, top-level items fitted to [config] ([LayoutFit]: nothing
@@ -241,7 +246,7 @@ object BackupRestore {
             }
         }
 
-        val fit = LayoutFit.plan(top, plan.pageCount, config).changes.associateBy { it.id }
+        val fit = LayoutFit.plan(top, plan.pageCount, config, homePage = defaultPage(plan)).changes.associateBy { it.id }
         val placed = rows.map { r ->
             fit[r.id]?.let { f -> r.copy(container = f.container.name, page = f.page, x = f.x, y = f.y, spanX = f.spanX, spanY = f.spanY) } ?: r
         }

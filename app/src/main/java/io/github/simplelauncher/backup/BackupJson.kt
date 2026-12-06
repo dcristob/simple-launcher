@@ -135,6 +135,8 @@ object BackupJson {
         if (pageCount > MAX_PAGES) tooLarge()
         val items = layout.array("items")
         if (items.length() > MAX_ITEMS) tooLarge()
+        // Folder apps are rows too.
+        if (items.length() + items.objects().sumOf { it.optJSONArray("apps")?.length() ?: 0 } > MAX_ITEMS) tooLarge()
         val customizations = o.array("customizations")
         if (customizations.length() > MAX_CUSTOMIZATIONS) tooLarge()
         val settings = o.obj("settings")
