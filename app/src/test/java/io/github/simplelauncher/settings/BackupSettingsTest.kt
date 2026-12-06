@@ -16,6 +16,7 @@ import io.github.simplelauncher.backup.ImportPreview
 import io.github.simplelauncher.backup.ImportReport
 import io.github.simplelauncher.backup.ReadyImport
 import io.github.simplelauncher.backup.RestorePlan
+import io.github.simplelauncher.nova.NovaSummary
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -50,12 +51,14 @@ class BackupSettingsTest {
         onExport: () -> Unit = {},
         onConfirm: () -> Unit = {},
         onCancel: () -> Unit = {},
+        onImportNova: () -> Unit = {},
     ) = rule.setContent {
         BackupSettingsScreen(
             state = state,
             lastBeforeImport = last,
             onExport = onExport,
             onImport = {},
+            onImportNova = onImportNova,
             onUndo = {},
             onConfirm = onConfirm,
             onCancel = onCancel,
@@ -89,7 +92,7 @@ class BackupSettingsTest {
     @Test fun undoRowOnlyWithFile() {
         var last by mutableLast(null)
         rule.setContent {
-            BackupSettingsScreen(BackupUiState.Idle, last, {}, {}, {}, {}, {}, {}, {})
+            BackupSettingsScreen(BackupUiState.Idle, last, {}, {}, {}, {}, {}, {}, {}, {})
         }
         rule.onNode(hasText("before the last import", substring = true)).assertDoesNotExist()
         last = 1_765_000_000_000
@@ -104,7 +107,7 @@ class BackupSettingsTest {
     }
 
     @Test fun importedShowsReport() {
-        screen(BackupUiState.Imported(ImportReport(skippedApps = 1, droppedFolders = 1, widgetsToSetUp = 2, missingIconPack = "com.pack")))
+        screen(BackupUiState.Imported(ImportReport(skippedApps = 1, droppedFolders = 1, widgetsToSetUp = 2, missingIconPack = "com.pack"), preview))
         shows("Backup restored")
         shows("1 app wasn't installed")
         shows("1 folder")
@@ -126,6 +129,7 @@ class BackupSettingsTest {
             exportTo = {},
             readFrom = { fail?.let { throw BackupException(it) } ?: ready() },
             readUndo = { ready() },
+            readNova = { ready() },
             applyImport = { applied++; ImportReport(skippedApps = 2) },
             lastBeforeImport = { if (applied > 0) 5L else null },
         )
@@ -136,7 +140,7 @@ class BackupSettingsTest {
         assertEquals(BackupUiState.Confirm(preview, undo = false), vm.state.value)
         vm.confirm()
         advanceUntilIdle()
-        assertEquals(BackupUiState.Imported(ImportReport(skippedApps = 2)), vm.state.value)
+        assertEquals(BackupUiState.Imported(ImportReport(skippedApps = 2), preview), vm.state.value)
         assertEquals(5L, vm.lastBeforeImport.value)
         vm.dismiss()
         assertEquals(BackupUiState.Idle, vm.state.value)
@@ -156,15 +160,90 @@ class BackupSettingsTest {
     }
 
     @Test fun exportFailureReported() = runTest {
-        val vm = BackupViewModel(this, { throw java.io.IOException("x") }, { ready() }, { ready() }, { ImportReport() }, { null })
+        val vm = BackupViewModel(this, { throw java.io.IOException("x") }, { ready() }, { ready() }, { ready() }, { ImportReport() }, { null })
         vm.export(Uri.parse("content://x/y"))
         advanceUntilIdle()
         assertEquals(BackupUiState.ExportFailed, vm.state.value)
-        val ok = BackupViewModel(this, {}, { ready() }, { ready() }, { ImportReport() }, { null })
+        val ok = BackupViewModel(this, {}, { ready() }, { ready() }, { ready() }, { ImportReport() }, { null })
         ok.export(Uri.parse("content://x/y"))
         advanceUntilIdle()
         assertEquals(BackupUiState.Exported, ok.state.value)
     }
 
     private fun mutableLast(v: Long?) = androidx.compose.runtime.mutableStateOf(v)
+
+    private val novaPreview = preview.copy(nova = NovaSummary(gestures = 5, shortcuts = 2, skippedGestures = 1, otherItems = 0, drawerFolders = 7))
+
+    @Test fun novaRowCallsPicker() {
+        var picked = 0
+        screen(BackupUiState.Idle, onImportNova = { picked++ })
+        rule.onNodeWithText("Import Nova backup").performClick()
+        assertEquals(1, picked)
+    }
+
+    @Test fun novaRowDisabledWhileWorking() {
+        screen(BackupUiState.Working)
+        rule.onNode(hasText("Import Nova backup") and hasClickAction()).assertIsNotEnabled()
+    }
+
+    @Test fun novaConfirmShowsSummary() {
+        screen(BackupUiState.Confirm(novaPreview, undo = false))
+        shows("Nova backup from")
+        shows("5 gestures will be imported")
+        shows("2 shortcuts aren't supported")
+        shows("1 gesture uses")
+        shows("drawer folders")
+        shows("Not in Nova backups")
+        shows("saved first")
+        rule.onNode(hasText("other Nova items", substring = true)).assertDoesNotExist()
+    }
+
+    @Test fun ownBackupConfirmUnchanged() {
+        screen(BackupUiState.Confirm(preview, undo = false))
+        shows("Backup from")
+        rule.onNode(hasText("Nova backup from", substring = true)).assertDoesNotExist()
+        rule.onNode(hasText("Not in Nova backups", substring = true)).assertDoesNotExist()
+        rule.onNode(hasText("will be imported", substring = true)).assertDoesNotExist()
+    }
+
+    @Test fun novaImportedShowsCounts() {
+        screen(BackupUiState.Imported(ImportReport(widgetsToSetUp = 1), novaPreview))
+        shows("Nova layout imported")
+        shows("3 pages")
+        shows("5 gestures")
+        shows("2 shortcuts")
+        shows("Tap each widget")
+    }
+
+    @Test fun novaNotABackupMessage() {
+        screen(BackupUiState.Failed(BackupError.NOT_A_BACKUP, nova = true))
+        shows("isn't a Nova Launcher backup")
+    }
+
+    @Test fun viewModelNovaFlow() = runTest {
+        var fail: BackupError? = null
+        val vm = BackupViewModel(
+            scope = this,
+            exportTo = {},
+            readFrom = { ready() },
+            readUndo = { ready() },
+            readNova = { fail?.let { throw BackupException(it) } ?: ready(novaPreview) },
+            applyImport = { ImportReport(widgetsToSetUp = 1) },
+            lastBeforeImport = { null },
+        )
+        val uri = Uri.parse("content://x/nova")
+        vm.pickNova(uri)
+        assertEquals(BackupUiState.Working, vm.state.value)
+        advanceUntilIdle()
+        assertEquals(BackupUiState.Confirm(novaPreview, undo = false), vm.state.value)
+        vm.confirm()
+        advanceUntilIdle()
+        assertEquals(BackupUiState.Imported(ImportReport(widgetsToSetUp = 1), novaPreview), vm.state.value)
+        vm.dismiss()
+
+        fail = BackupError.NOT_A_BACKUP
+        vm.pickNova(uri)
+        advanceUntilIdle()
+        assertEquals(BackupUiState.Failed(BackupError.NOT_A_BACKUP, nova = true), vm.state.value)
+    }
 }

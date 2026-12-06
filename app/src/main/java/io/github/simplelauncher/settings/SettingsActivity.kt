@@ -142,11 +142,14 @@ class SettingsActivity : ComponentActivity() {
                             uri?.let(vm::export)
                         }
                         val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::pick) }
+                        val openNova = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::pickNova) }
                         BackupSettingsScreen(
                             state = state,
                             lastBeforeImport = last,
                             onExport = { create.launch(getString(R.string.backup_file_name, LocalDate.now().toString())) },
                             onImport = { open.launch(ZIP_TYPES) },
+                            // A .novabackup has no MIME type of its own.
+                            onImportNova = { openNova.launch(arrayOf("*/*")) },
                             onUndo = vm::undo,
                             onConfirm = vm::confirm,
                             onCancel = vm::cancel,
@@ -192,18 +195,21 @@ private fun backupViewModel(container: io.github.simplelauncher.AppContainer, re
                 throw e
             }
         },
-        readFrom = { uri ->
-            withContext(Dispatchers.IO) {
-                val input = try {
-                    resolver.openInputStream(uri) ?: throw java.io.IOException("no stream")
-                } catch (e: Exception) {
-                    throw io.github.simplelauncher.backup.BackupException(io.github.simplelauncher.backup.BackupError.READ_FAILED, e)
-                }
-                input.use { container.backup.read(it) }
-            }
-        },
+        readFrom = { uri -> readUri(resolver, uri) { container.backup.read(it) } },
+        readNova = { uri -> readUri(resolver, uri) { container.backup.readNova(it) } },
         readUndo = { container.backup.readBeforeImport() },
         applyImport = { container.backup.apply(it) },
         lastBeforeImport = { container.backup.lastBeforeImport() },
     )
 }
+
+/** Opens [uri] and reads it with [read]; a file that can't be opened is READ_FAILED. */
+private suspend fun <T> readUri(resolver: android.content.ContentResolver, uri: android.net.Uri, read: suspend (java.io.InputStream) -> T): T =
+    withContext(Dispatchers.IO) {
+        val input = try {
+            resolver.openInputStream(uri) ?: throw java.io.IOException("no stream")
+        } catch (e: Exception) {
+            throw io.github.simplelauncher.backup.BackupException(io.github.simplelauncher.backup.BackupError.READ_FAILED, e)
+        }
+        input.use { read(it) }
+    }

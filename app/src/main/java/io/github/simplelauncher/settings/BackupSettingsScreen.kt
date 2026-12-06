@@ -16,7 +16,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.simplelauncher.R
 import io.github.simplelauncher.backup.BackupError
+import io.github.simplelauncher.backup.ImportPreview
 import io.github.simplelauncher.backup.ImportReport
+import io.github.simplelauncher.nova.NovaSummary
 import java.text.DateFormat
 import java.util.Date
 
@@ -27,6 +29,7 @@ fun BackupSettingsScreen(
     lastBeforeImport: Long?,
     onExport: () -> Unit,
     onImport: () -> Unit,
+    onImportNova: () -> Unit,
     onUndo: () -> Unit,
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
@@ -40,6 +43,9 @@ fun BackupSettingsScreen(
         }
         item(key = "import") {
             SettingRow(stringResource(R.string.backup_import), stringResource(R.string.backup_import_summary), onImport, enabled = idle)
+        }
+        item(key = "nova") {
+            SettingRow(stringResource(R.string.backup_import_nova), stringResource(R.string.backup_import_nova_summary), onImportNova, enabled = idle)
         }
         if (lastBeforeImport != null) {
             item(key = "undo") {
@@ -60,15 +66,18 @@ fun BackupSettingsScreen(
             title = { Text(stringResource(if (state.undo) R.string.backup_undo_title else R.string.backup_confirm_title)) },
             text = {
                 val p = state.preview
+                val nova = p.nova
                 Lines(
-                    stringResource(R.string.backup_confirm_from, formatDate(p.createdAt)),
-                    listOf(
-                        pluralStringResource(R.plurals.backup_pages, p.pages, p.pages),
-                        pluralStringResource(R.plurals.backup_apps, p.apps, p.apps),
-                        pluralStringResource(R.plurals.backup_folders, p.folders, p.folders),
-                        pluralStringResource(R.plurals.backup_widgets, p.widgets, p.widgets),
-                    ).joinToString(stringResource(R.string.backup_count_separator)),
+                    if (nova == null) {
+                        stringResource(R.string.backup_confirm_from, formatDate(p.createdAt))
+                    } else {
+                        stringResource(R.string.backup_nova_from, if (p.createdAt > 0) formatDate(p.createdAt) else stringResource(R.string.backup_nova_unknown_date))
+                    },
+                    counts(p),
                     stringResource(R.string.backup_confirm_grid, p.columns, p.rows),
+                    nova?.let { pluralStringResource(R.plurals.backup_nova_gestures, it.gestures, it.gestures) },
+                    *novaSkips(nova).toTypedArray(),
+                    stringResource(R.string.backup_nova_not_in_backup).takeIf { nova != null },
                     p.report.skippedApps.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_will_skip_apps, it, it) },
                     p.report.skippedWidgets.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_will_skip_widgets, it, it) },
                     p.report.droppedFolders.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_will_drop_folders, it, it) },
@@ -80,16 +89,51 @@ fun BackupSettingsScreen(
             confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.backup_replace)) } },
             dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.backup_cancel)) } },
         )
-        is BackupUiState.Imported -> Message(R.string.backup_done_title, onDismiss) { DoneLines(state.report) }
+        is BackupUiState.Imported -> {
+            val nova = state.preview.nova
+            Message(if (nova == null) R.string.backup_done_title else R.string.backup_nova_done_title, onDismiss) {
+                DoneLines(
+                    state.report,
+                    nova?.let { counts(state.preview) + stringResource(R.string.backup_count_separator) + pluralStringResource(R.plurals.backup_nova_gestures_done, it.gestures, it.gestures) },
+                    novaSkips(nova),
+                )
+            }
+        }
         BackupUiState.Exported -> Message(R.string.backup_exported, onDismiss) {}
         BackupUiState.ExportFailed -> Message(R.string.backup_export_failed, onDismiss) {}
-        is BackupUiState.Failed -> Message(R.string.backup_failed_title, onDismiss) { Text(stringResource(errorText(state.error))) }
+        is BackupUiState.Failed -> Message(R.string.backup_failed_title, onDismiss) {
+            Text(stringResource(if (state.nova && state.error == BackupError.NOT_A_BACKUP) R.string.backup_error_not_nova else errorText(state.error)))
+        }
         BackupUiState.Idle, BackupUiState.Working -> Unit
     }
 }
 
+/** "3 pages · 40 apps · 2 folders · 1 widget". */
 @Composable
-private fun DoneLines(r: ImportReport) = Lines(
+private fun counts(p: ImportPreview): String = listOf(
+    pluralStringResource(R.plurals.backup_pages, p.pages, p.pages),
+    pluralStringResource(R.plurals.backup_apps, p.apps, p.apps),
+    pluralStringResource(R.plurals.backup_folders, p.folders, p.folders),
+    pluralStringResource(R.plurals.backup_widgets, p.widgets, p.widgets),
+).joinToString(stringResource(R.string.backup_count_separator))
+
+/** What a Nova import skips, one line per kind that applies. */
+@Composable
+private fun novaSkips(n: NovaSummary?): List<String> = if (n == null) {
+    emptyList()
+} else {
+    listOfNotNull(
+        n.shortcuts.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_nova_shortcuts, it, it) },
+        n.skippedGestures.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_nova_skipped_gestures, it, it) },
+        n.otherItems.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_nova_other_items, it, it) },
+        stringResource(R.string.backup_nova_drawer_folders).takeIf { n.drawerFolders > 0 },
+    )
+}
+
+@Composable
+private fun DoneLines(r: ImportReport, imported: String? = null, skips: List<String> = emptyList()) = Lines(
+    imported,
+    *skips.toTypedArray(),
     r.skippedApps.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_skipped_apps, it, it) },
     r.skippedWidgets.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_skipped_widgets, it, it) },
     r.droppedFolders.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_dropped_folders, it, it) },

@@ -20,10 +20,12 @@ sealed interface BackupUiState {
 
     /** An import is read and checked; nothing changes until the user confirms. [undo]: it's the pre-import copy. */
     data class Confirm(val preview: ImportPreview, val undo: Boolean) : BackupUiState
-    data class Imported(val report: ImportReport) : BackupUiState
+    /** [preview]: what was confirmed (it says what a Nova import brought). */
+    data class Imported(val report: ImportReport, val preview: ImportPreview) : BackupUiState
     data object Exported : BackupUiState
     data object ExportFailed : BackupUiState
-    data class Failed(val error: BackupError) : BackupUiState
+    /** [nova]: the file was picked as a Nova backup. */
+    data class Failed(val error: BackupError, val nova: Boolean = false) : BackupUiState
 }
 
 /**
@@ -36,6 +38,7 @@ class BackupViewModel(
     private val exportTo: suspend (Uri) -> Unit,
     private val readFrom: suspend (Uri) -> ReadyImport,
     private val readUndo: suspend () -> ReadyImport,
+    private val readNova: suspend (Uri) -> ReadyImport,
     private val applyImport: suspend (ReadyImport) -> ImportReport,
     lastBeforeImport: () -> Long?,
 ) : ViewModel() {
@@ -61,12 +64,14 @@ class BackupViewModel(
 
     fun undo() = read(undo = true) { readUndo() }
 
+    fun pickNova(uri: Uri) = read(undo = false, nova = true) { readNova(uri) }
+
     fun confirm() {
         val ready = waiting ?: return
         waiting = null
         launchWork(onError = { BackupUiState.Failed(it ?: BackupError.WRITE_FAILED) }) {
             val report = applyImport(ready)
-            BackupUiState.Imported(report)
+            BackupUiState.Imported(report, ready.preview)
         }
     }
 
@@ -79,8 +84,8 @@ class BackupViewModel(
         if (_state.value !is BackupUiState.Working && _state.value !is BackupUiState.Confirm) _state.value = BackupUiState.Idle
     }
 
-    private fun read(undo: Boolean, block: suspend () -> ReadyImport) =
-        launchWork(onError = { BackupUiState.Failed(it ?: BackupError.READ_FAILED) }) {
+    private fun read(undo: Boolean, nova: Boolean = false, block: suspend () -> ReadyImport) =
+        launchWork(onError = { BackupUiState.Failed(it ?: BackupError.READ_FAILED, nova) }) {
             val ready = block()
             waiting = ready
             BackupUiState.Confirm(ready.preview, undo)
