@@ -20,7 +20,7 @@ Simple Launcher exists because a long-time favourite launcher was sold and start
 | Grid size (items that no longer fit move, never vanish), default page | ✅ Milestone 6b |
 | Dock slots and background; drawer list or grid, colours, search position, recent/frequent row | ✅ Milestone 6b |
 | Folder icon styles and custom folder icons; theme, Material You, status bar, layout lock | ✅ Milestone 6b |
-| Backup & restore | 🚧 Milestone 7 |
+| Backup & restore: export and import your layout and settings as a `.zip`, with undo | ✅ Milestone 7 |
 | Import a Nova Launcher backup | 🚧 Milestone 8 |
 
 ## Privacy
@@ -49,7 +49,9 @@ Then press Home on your phone and pick **Simple Launcher**, or make it the defau
 adb shell cmd role add-role-holder android.app.role.HOME io.github.simplelauncher
 ```
 
-Settings are in the drawer as **Launcher settings**, or long-press an empty spot on the home screen (which also has **Widgets**). Long-press any app and choose **Edit** to rename it or change its icon. Settings are grouped by area: Home, Dock, Drawer, Folders, Icons, Labels, Gestures and General. A folder's own icon is set from its **Edit** dialog (**Icon…**). **General → Lock home layout** stops accidental moves and removals.
+Settings are in the drawer as **Launcher settings**, or long-press an empty spot on the home screen (which also has **Widgets**). Long-press any app and choose **Edit** to rename it or change its icon. Settings are grouped by area: Home, Dock, Drawer, Folders, Icons, Labels, Gestures, General and Backup. A folder's own icon is set from its **Edit** dialog (**Icon…**). **General → Lock home layout** stops accidental moves and removals.
+
+**Backup → Export backup** saves your home screen, dock, folders, per-app names and icons, and every setting to a `.zip` wherever you choose (the system file picker, so no storage permission). **Import backup** shows what a backup contains, then replaces your setup with it; your current setup is saved first, and **Restore setup from before the last import** brings it back. Widgets come back as "Tap to set up", and apps that aren't installed are skipped. Work-profile apps go back to your work profile. The backup never leaves your device unless you put it somewhere that syncs.
 
 To go back to your previous launcher, choose it in *Settings → Apps → Default apps → Home app*.
 

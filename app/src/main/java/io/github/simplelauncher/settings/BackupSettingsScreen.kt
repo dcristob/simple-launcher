@@ -1,0 +1,128 @@
+package io.github.simplelauncher.settings
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.github.simplelauncher.R
+import io.github.simplelauncher.backup.BackupError
+import io.github.simplelauncher.backup.ImportReport
+import java.text.DateFormat
+import java.util.Date
+
+/** Settings → Backup: export, import, and restoring the setup from before the last import. */
+@Composable
+fun BackupSettingsScreen(
+    state: BackupUiState,
+    lastBeforeImport: Long?,
+    onExport: () -> Unit,
+    onImport: () -> Unit,
+    onUndo: () -> Unit,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+    onDismiss: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val idle = state !is BackupUiState.Working
+    SettingsScaffold(stringResource(R.string.settings_backup), onBack) {
+        item(key = "export") {
+            SettingRow(stringResource(R.string.backup_export), stringResource(R.string.backup_export_summary), onExport, enabled = idle)
+        }
+        item(key = "import") {
+            SettingRow(stringResource(R.string.backup_import), stringResource(R.string.backup_import_summary), onImport, enabled = idle)
+        }
+        if (lastBeforeImport != null) {
+            item(key = "undo") {
+                SettingRow(
+                    stringResource(R.string.backup_undo),
+                    stringResource(R.string.backup_undo_summary, formatDate(lastBeforeImport)),
+                    onUndo,
+                    enabled = idle,
+                )
+            }
+        }
+        if (!idle) item(key = "working") { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) }
+    }
+
+    when (state) {
+        is BackupUiState.Confirm -> AlertDialog(
+            onDismissRequest = onCancel,
+            title = { Text(stringResource(if (state.undo) R.string.backup_undo_title else R.string.backup_confirm_title)) },
+            text = {
+                val p = state.preview
+                Lines(
+                    stringResource(R.string.backup_confirm_from, formatDate(p.createdAt)),
+                    listOf(
+                        pluralStringResource(R.plurals.backup_pages, p.pages, p.pages),
+                        pluralStringResource(R.plurals.backup_apps, p.apps, p.apps),
+                        pluralStringResource(R.plurals.backup_folders, p.folders, p.folders),
+                        pluralStringResource(R.plurals.backup_widgets, p.widgets, p.widgets),
+                    ).joinToString(" · "),
+                    stringResource(R.string.backup_confirm_grid, p.columns, p.rows),
+                    p.report.skippedApps.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_will_skip_apps, it, it) },
+                    p.report.skippedWidgets.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_will_skip_widgets, it, it) },
+                    p.report.droppedFolders.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_will_drop_folders, it, it) },
+                    stringResource(R.string.backup_widgets_again).takeIf { p.report.widgetsToSetUp > 0 },
+                    p.report.missingIconPack?.let { stringResource(R.string.backup_missing_pack, it) },
+                    stringResource(R.string.backup_confirm_saved_first),
+                )
+            },
+            confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.backup_replace)) } },
+            dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.backup_cancel)) } },
+        )
+        is BackupUiState.Imported -> Message(R.string.backup_done_title, onDismiss) { DoneLines(state.report) }
+        BackupUiState.Exported -> Message(R.string.backup_exported, onDismiss) {}
+        BackupUiState.ExportFailed -> Message(R.string.backup_export_failed, onDismiss) {}
+        is BackupUiState.Failed -> Message(R.string.backup_failed_title, onDismiss) { Text(stringResource(errorText(state.error))) }
+        BackupUiState.Idle, BackupUiState.Working -> Unit
+    }
+}
+
+@Composable
+private fun DoneLines(r: ImportReport) = Lines(
+    r.skippedApps.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_skipped_apps, it, it) },
+    r.skippedWidgets.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_skipped_widgets, it, it) },
+    r.droppedFolders.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_dropped_folders, it, it) },
+    r.missingIconPack?.let { stringResource(R.string.backup_missing_pack, it) },
+    stringResource(R.string.backup_tap_widgets).takeIf { r.widgetsToSetUp > 0 },
+)
+
+@Composable
+private fun Lines(vararg lines: String?) {
+    Column {
+        lines.filterNotNull().forEachIndexed { i, line ->
+            if (i > 0) Spacer(Modifier.height(8.dp))
+            Text(line)
+        }
+    }
+}
+
+@Composable
+private fun Message(title: Int, onDismiss: () -> Unit, body: @Composable () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(stringResource(title)) },
+    text = body,
+    confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_ok)) } },
+)
+
+private fun errorText(e: BackupError): Int = when (e) {
+    BackupError.NOT_A_BACKUP -> R.string.backup_error_not_backup
+    BackupError.DAMAGED -> R.string.backup_error_damaged
+    BackupError.TOO_NEW -> R.string.backup_error_too_new
+    BackupError.TOO_LARGE -> R.string.backup_error_too_large
+    BackupError.READ_FAILED -> R.string.backup_error_read
+    BackupError.SAVE_CURRENT_FAILED -> R.string.backup_error_save_current
+    BackupError.WRITE_FAILED -> R.string.backup_error_write
+}
+
+private fun formatDate(millis: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(millis))

@@ -169,4 +169,76 @@
     <string name="settings_hidden_count">%1$d hidden</string>
     <string name="settings_search_apps">Search apps</string>
     <string name="dialog_ok">OK</string>
+
+    <!-- Backup -->
+    <string name="settings_backup">Backup</string>
+    <string name="settings_backup_summary">Export, import, restore</string>
+    <string name="backup_export">Export backup</string>
+    <string name="backup_export_summary">Save your home screen and settings to a file</string>
+    <string name="backup_import">Import backup</string>
+    <string name="backup_import_summary">Replace your home screen and settings with a backup</string>
+    <string name="backup_undo">Restore setup from before the last import</string>
+    <string name="backup_undo_summary">Saved %1$s</string>
+    <string name="backup_confirm_title">Replace your setup?</string>
+    <string name="backup_undo_title">Restore your previous setup?</string>
+    <string name="backup_confirm_from">Backup from %1$s</string>
+    <string name="backup_confirm_grid">Grid %1$d × %2$d</string>
+    <plurals name="backup_pages">
+        <item quantity="one">%d page</item>
+        <item quantity="other">%d pages</item>
+    </plurals>
+    <plurals name="backup_apps">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <plurals name="backup_folders">
+        <item quantity="one">%d folder</item>
+        <item quantity="other">%d folders</item>
+    </plurals>
+    <plurals name="backup_widgets">
+        <item quantity="one">%d widget</item>
+        <item quantity="other">%d widgets</item>
+    </plurals>
+    <plurals name="backup_will_skip_apps">
+        <item quantity="one">%d app isn\'t installed and will be skipped.</item>
+        <item quantity="other">%d apps aren\'t installed and will be skipped.</item>
+    </plurals>
+    <plurals name="backup_will_skip_widgets">
+        <item quantity="one">%d widget\'s app isn\'t installed; it will be skipped.</item>
+        <item quantity="other">%d widgets\' apps aren\'t installed; they will be skipped.</item>
+    </plurals>
+    <plurals name="backup_will_drop_folders">
+        <item quantity="one">%d folder has none of its apps installed and will be left out.</item>
+        <item quantity="other">%d folders have none of their apps installed and will be left out.</item>
+    </plurals>
+    <string name="backup_widgets_again">Widgets will need to be set up again.</string>
+    <string name="backup_missing_pack">Icon pack %1$s isn\'t installed.</string>
+    <string name="backup_confirm_saved_first">Your current setup is saved first, so you can undo this.</string>
+    <string name="backup_replace">Replace</string>
+    <string name="backup_cancel">Cancel</string>
+    <string name="backup_done_title">Backup restored</string>
+    <plurals name="backup_skipped_apps">
+        <item quantity="one">%d app wasn\'t installed and was skipped.</item>
+        <item quantity="other">%d apps weren\'t installed and were skipped.</item>
+    </plurals>
+    <plurals name="backup_skipped_widgets">
+        <item quantity="one">%d widget\'s app isn\'t installed; it was skipped.</item>
+        <item quantity="other">%d widgets\' apps aren\'t installed; they were skipped.</item>
+    </plurals>
+    <plurals name="backup_dropped_folders">
+        <item quantity="one">%d folder had none of its apps installed and was left out.</item>
+        <item quantity="other">%d folders had none of their apps installed and were left out.</item>
+    </plurals>
+    <string name="backup_tap_widgets">Tap each widget on the home screen to set it up.</string>
+    <string name="backup_exported">Backup saved</string>
+    <string name="backup_export_failed">Couldn\'t save the backup.</string>
+    <string name="backup_failed_title">Couldn\'t import</string>
+    <string name="backup_error_not_backup">This file isn\'t a Simple Launcher backup.</string>
+    <string name="backup_error_damaged">This backup is damaged and can\'t be imported.</string>
+    <string name="backup_error_too_new">This backup was made by a newer version of Simple Launcher. Update the app to import it.</string>
+    <string name="backup_error_too_large">This backup is too large to import.</string>
+    <string name="backup_error_read">Couldn\'t read the file.</string>
+    <string name="backup_error_save_current">Couldn\'t save your current setup first, so nothing was changed.</string>
+    <string name="backup_error_write">Couldn\'t import the backup. Nothing was changed.</string>
+    <string name="backup_file_name">simple-launcher-%1$s.zip</string>
 </resources>

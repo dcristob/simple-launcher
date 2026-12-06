@@ -24,11 +24,11 @@ import androidx.compose.ui.unit.dp
 import io.github.simplelauncher.R
 
 /** The areas of settings, in the order the settings home lists them. */
-enum class SettingsSection { HOME, DOCK, DRAWER, FOLDERS, ICONS, LABELS, GESTURES, GENERAL }
+enum class SettingsSection { HOME, DOCK, DRAWER, FOLDERS, ICONS, LABELS, GESTURES, GENERAL, BACKUP }
 
 /**
  * The settings home: one row per area, in the spec's order (Home, Dock, Drawer, Folders, Icons,
- * Labels, Gestures, General, Backup); areas not built yet are simply absent.
+ * Labels, Gestures, General, Backup).
  */
 @Composable
 fun SettingsScreen(onOpen: (SettingsSection) -> Unit, onBack: () -> Unit) {
@@ -44,6 +44,7 @@ fun SettingsScreen(onOpen: (SettingsSection) -> Unit, onBack: () -> Unit) {
                     SettingsSection.ICONS -> R.string.settings_icons to R.string.settings_icons_summary
                     SettingsSection.LABELS -> R.string.settings_labels to R.string.settings_labels_summary
                     SettingsSection.GESTURES -> R.string.settings_gestures to R.string.settings_gestures_summary
+                    SettingsSection.BACKUP -> R.string.settings_backup to R.string.settings_backup_summary
                 }
                 SettingRow(stringResource(title), stringResource(summary), onClick = { onOpen(section) })
             }

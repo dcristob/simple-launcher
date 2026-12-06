@@ -2,6 +2,12 @@ package io.github.simplelauncher.settings
 
 import android.os.Build
 import android.os.Bundle
+import io.github.simplelauncher.R
+import android.provider.DocumentsContract
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.viewmodel.compose.viewModel
+import java.time.LocalDate
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -50,6 +56,7 @@ class SettingsActivity : ComponentActivity() {
                                 SettingsSection.ICONS -> Screen.ICONS
                                 SettingsSection.LABELS -> Screen.LABELS
                                 SettingsSection.GESTURES -> Screen.GESTURES
+                                SettingsSection.BACKUP -> Screen.BACKUP
                             }
                         },
                         onBack = ::finish,
@@ -120,6 +127,26 @@ class SettingsActivity : ComponentActivity() {
                         onChange = { change -> save { container.settings.update { it.copy(general = change(it.general)) } } },
                         onBack = back,
                     )
+                    Screen.BACKUP -> {
+                        val vm = viewModel { backupViewModel(container, applicationContext.contentResolver) }
+                        val state by vm.state.collectAsStateWithLifecycle()
+                        val last by vm.lastBeforeImport.collectAsStateWithLifecycle()
+                        val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+                            uri?.let(vm::export)
+                        }
+                        val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::pick) }
+                        BackupSettingsScreen(
+                            state = state,
+                            lastBeforeImport = last,
+                            onExport = { create.launch(getString(R.string.backup_file_name, LocalDate.now().toString())) },
+                            onImport = { open.launch(ZIP_TYPES) },
+                            onUndo = vm::undo,
+                            onConfirm = vm::confirm,
+                            onCancel = vm::cancel,
+                            onDismiss = vm::dismiss,
+                            onBack = back,
+                        )
+                    }
                     Screen.HIDDEN_APPS -> HiddenAppsScreen(
                         apps = apps,
                         onSetHidden = { key, hidden -> save { container.customizations.setHidden(key, hidden) } },
@@ -131,8 +158,45 @@ class SettingsActivity : ComponentActivity() {
     }
 
     private enum class Screen {
-        MAIN, HOME, DOCK, DRAWER, FOLDERS, GESTURES, ICONS, LABELS, GENERAL, HIDDEN_APPS;
+        MAIN, HOME, DOCK, DRAWER, FOLDERS, GESTURES, ICONS, LABELS, GENERAL, BACKUP, HIDDEN_APPS;
 
         val parent: Screen get() = if (this == HIDDEN_APPS) DRAWER else MAIN
     }
+}
+
+/** Zip files as file pickers label them. */
+private val ZIP_TYPES = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
+
+/**
+ * The Backup screen's ViewModel over the app's [BackupManager][io.github.simplelauncher.backup.BackupManager].
+ * Files are opened with the application's resolver (the activity may be gone when an import finishes);
+ * a failed export deletes the half-written document.
+ */
+private fun backupViewModel(container: io.github.simplelauncher.AppContainer, resolver: android.content.ContentResolver): BackupViewModel {
+    return BackupViewModel(
+        scope = container.appScope,
+        exportTo = { uri ->
+            try {
+                withContext(Dispatchers.IO) {
+                    (resolver.openOutputStream(uri, "wt") ?: throw java.io.IOException("no stream")).use { container.backup.export(it) }
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.IO) { runCatching { DocumentsContract.deleteDocument(resolver, uri) } }
+                throw e
+            }
+        },
+        readFrom = { uri ->
+            withContext(Dispatchers.IO) {
+                val input = try {
+                    resolver.openInputStream(uri) ?: throw java.io.IOException("no stream")
+                } catch (e: Exception) {
+                    throw io.github.simplelauncher.backup.BackupException(io.github.simplelauncher.backup.BackupError.READ_FAILED, e)
+                }
+                input.use { container.backup.read(it) }
+            }
+        },
+        readUndo = { container.backup.readBeforeImport() },
+        applyImport = { container.backup.apply(it) },
+        lastBeforeImport = { container.backup.lastBeforeImport() },
+    )
 }

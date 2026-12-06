@@ -40,9 +40,9 @@ class SettingsScreensTest {
     @Test fun mainListsSectionsInOrder() {
         val opened = mutableListOf<SettingsSection>()
         rule.setContent { SettingsScreen(onOpen = { opened += it }, onBack = {}) }
-        val tops = listOf("Home", "Dock", "Drawer", "Folders", "Icons", "Labels", "Gestures", "General").map(::top)
+        val tops = listOf("Home", "Dock", "Drawer", "Folders", "Icons", "Labels", "Gestures", "General", "Backup").map(::top)
         assertEquals(tops.sorted(), tops)
-        assertEquals(8, SettingsSection.entries.size)
+        assertEquals(9, SettingsSection.entries.size)
         rule.onNodeWithText("Icons").performClick()
         assertEquals(listOf(SettingsSection.ICONS), opened)
     }
