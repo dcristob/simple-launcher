@@ -32,6 +32,14 @@ open class SnapshotStore(private val db: LauncherDatabase) {
         snapshot
     }
 
+    /**
+     * Whether the database holds the import whose rows start at [firstId]: no row older than it, and
+     * (if it wrote any rows) at least one of its own. False means that import never committed.
+     */
+    open suspend fun holdsImport(firstId: Long, rows: Int): Boolean = db.withTransaction {
+        layout.countBelow(firstId) == 0 && (rows == 0 || (layout.maxItemId() ?: 0) >= firstId)
+    }
+
     /** `home_items`' AUTOINCREMENT counter (ids of rows since deleted included); 0 if it has none yet. */
     private fun highestIssuedId(): Long =
         db.openHelper.writableDatabase.query("SELECT seq FROM sqlite_sequence WHERE name = 'home_items'").use { c ->

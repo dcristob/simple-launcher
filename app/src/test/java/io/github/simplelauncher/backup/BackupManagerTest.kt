@@ -144,11 +144,56 @@ class BackupManagerTest {
         assertFalse(old.backupsDir.exists() && old.backupsDir.list()!!.isNotEmpty())
     }
 
+    private fun committed(store: SnapshotStore = SnapshotStore(old.db)): suspend (Long, Int) -> Boolean = { id, rows -> store.holdsImport(id, rows) }
+
     @Test fun pendingSettingsFinishedAtStart() = runTest {
-        old.pending.write(mapOf("grid.columns" to 4, "grid.rows" to 4))
-        assertEquals(LayoutConfig(4, 4, 5), layoutConfigFlow(old.pending, old.settings).first())
+        old.pending.write(mapOf("grid.columns" to 4, "grid.rows" to 4), firstId = 1, rows = 0)
+        assertEquals(LayoutConfig(4, 4, 5), layoutConfigFlow(old.pending, old.settings, committed()).first())
         assertFalse(File(old.backupsDir, "pending-settings.json").exists())
         assertEquals(mapOf<String, Any>("grid.columns" to 4, "grid.rows" to 4), old.settings.storedValues())
+    }
+
+    @Test fun journalWithoutCommitIsDiscarded() = runTest {
+        seedOld()
+        // Written for an import whose transaction never committed (the process died in between).
+        old.pending.write(mapOf("grid.columns" to 4, "grid.rows" to 4), firstId = 1_000, rows = 2)
+        assertEquals(LayoutConfig(5, 6, 5), layoutConfigFlow(old.pending, old.settings, committed()).first())
+        assertNull(old.settings.storedValues()["grid.columns"])
+        assertFalse(File(old.backupsDir, "pending-settings.json").exists())
+    }
+
+    @Test fun settingsWriteFailureReported() = runTest {
+        seedOld()
+        val bytes = otherBackup()
+        var failWrites = false
+        val flaky = object : DataStore<Preferences> {
+            val real = io.github.simplelauncher.settings.settingsDataStore(kotlinx.coroutines.CoroutineScope(Dispatchers.IO + old.job)) { File(tmp.root, "flaky.preferences_pb") }
+            override val data: Flow<Preferences> = real.data
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+                if (failWrites) throw IOException("disk full") else real.updateData(transform)
+        }
+        val settings = SettingsRepository(flaky)
+        val writer = io.github.simplelauncher.layout.LayoutSettingsWriter(old.layout, settings) { 0 }
+        val m = BackupManager(
+            SnapshotStore(old.db), settings, old.iconFiles, old.backupsDir, old.pending, old.lock, writer,
+            { old.profiles }, { AppPresence.Present }, { AppPresence.Present }, { true }, "t", { 0L },
+        )
+        val ready = m.read(ByteArrayInputStream(bytes))
+        failWrites = true
+        assertTrue(m.apply(ready).settingsPending)
+        assertNotNull(old.pending.read())
+        failWrites = false
+        assertEquals(LayoutConfig(4, 5, 5), layoutConfigFlow(old.pending, settings, committed()).first())
+    }
+
+    @Test fun missingReferencedImageIsDamaged() = runTest {
+        val bytes = otherBackup()
+        val zin = java.util.zip.ZipInputStream(ByteArrayInputStream(bytes))
+        val json = generateSequence { zin.nextEntry }.first { it.name == "backup.json" }.let { zin.readBytes() }
+        val truncated = ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use { z -> z.putNextEntry(ZipEntry("backup.json")); z.write(json); z.closeEntry() }
+        }.toByteArray()
+        expectError(BackupError.DAMAGED) { old.manager().read(ByteArrayInputStream(truncated)) }
     }
 
     @Test fun pendingSettingsKeptWhenWriteFails() = runTest {
@@ -156,9 +201,9 @@ class BackupManagerTest {
             override val data: Flow<Preferences> = flow { throw IOException("disk") }
             override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences = throw IOException("disk")
         })
-        old.pending.write(mapOf("grid.columns" to 4))
-        assertFalse(old.pending.finish(broken))
-        assertEquals(mapOf<String, Any>("grid.columns" to 4), old.pending.read())
+        old.pending.write(mapOf("grid.columns" to 4), firstId = 1, rows = 0)
+        assertFalse(old.pending.finish(broken, committed()))
+        assertEquals(mapOf<String, Any>("grid.columns" to 4), old.pending.read()?.values)
     }
 
     @Test fun staleReconcileCantDeleteNewRows() = runTest {

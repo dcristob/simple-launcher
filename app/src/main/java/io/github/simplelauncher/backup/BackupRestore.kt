@@ -30,6 +30,8 @@ data class ImportReport(
     val widgetsToSetUp: Int = 0,
     /** The restored icon pack, when it isn't installed. */
     val missingIconPack: String? = null,
+    /** The layout is restored but the settings couldn't be written yet; they are written at the next start. */
+    val settingsPending: Boolean = false,
 )
 
 /** A layout item with its apps resolved to this install's keys. */

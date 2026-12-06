@@ -92,6 +92,8 @@ class BackupManager(
     suspend fun read(input: InputStream): ReadyImport = withContext(io) {
         val archive = BackupZip.read(input)
         val backup = BackupJson.decode(archive.json)
+        // Our exports only name images they contain: a missing one means a cut-off or altered file.
+        if (!archive.images.keys.containsAll(imagesOf(backup))) throw BackupException(BackupError.DAMAGED)
         val plan = BackupRestore.plan(backup, profiles(), presence, widgetPresence, packInstalled)
         val config = BackupRestore.layoutConfig(plan)
         val rows = BackupRestore.toRows(plan, config, 1, emptyMap())
@@ -124,21 +126,31 @@ class BackupManager(
                         val bytes = ready.images[name] ?: continue
                         iconFiles.import(ByteArrayInputStream(bytes))?.let { saved[name] = it }
                     }
-                    pending.write(plan.settings)
                     val config = BackupRestore.layoutConfig(plan)
-                    store.replace { firstId -> BackupRestore.toRows(plan, config, firstId, saved) }
+                    store.replace { firstId ->
+                        BackupRestore.toRows(plan, config, firstId, saved).also { rows ->
+                            // Journaled inside the transaction, tagged with its rows: see PendingSettings.
+                            pending.write(plan.settings, firstId, rows.items.size)
+                        }
+                    }
                 } catch (e: Exception) {
                     saved.values.forEach { runCatching { iconFiles.delete(it) } }
                     pending.delete()
                     if (e is CancellationException) throw e
                     throw BackupException(BackupError.WRITE_FAILED, e)
                 }
-                pending.finish(settings)
+                val written = finishSettings() || finishSettings()
                 sweepLocked()
+                ready.plan.report.copy(settingsPending = !written)
             }
-            ready.plan.report
         }
     }
+
+    private suspend fun finishSettings(): Boolean =
+        runCatching { pending.finish(settings) { id, rows -> store.holdsImport(id, rows) } }.getOrDefault(false)
+
+    /** Whether the database holds the import a settings journal belongs to (for [layoutConfigFlow]). */
+    suspend fun holdsImport(firstId: Long, rows: Int): Boolean = store.holdsImport(firstId, rows)
 
     /** When the setup before the last import was saved, or null if there is no such copy. */
     fun lastBeforeImport(): Long? = beforeImport.takeIf { it.isFile }?.lastModified()

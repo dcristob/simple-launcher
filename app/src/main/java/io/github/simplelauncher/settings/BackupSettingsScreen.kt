@@ -67,7 +67,7 @@ fun BackupSettingsScreen(
                         pluralStringResource(R.plurals.backup_apps, p.apps, p.apps),
                         pluralStringResource(R.plurals.backup_folders, p.folders, p.folders),
                         pluralStringResource(R.plurals.backup_widgets, p.widgets, p.widgets),
-                    ).joinToString(" · "),
+                    ).joinToString(stringResource(R.string.backup_count_separator)),
                     stringResource(R.string.backup_confirm_grid, p.columns, p.rows),
                     p.report.skippedApps.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_will_skip_apps, it, it) },
                     p.report.skippedWidgets.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_will_skip_widgets, it, it) },
@@ -95,6 +95,7 @@ private fun DoneLines(r: ImportReport) = Lines(
     r.droppedFolders.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_dropped_folders, it, it) },
     r.missingIconPack?.let { stringResource(R.string.backup_missing_pack, it) },
     stringResource(R.string.backup_tap_widgets).takeIf { r.widgetsToSetUp > 0 },
+    stringResource(R.string.backup_settings_pending).takeIf { r.settingsPending },
 )
 
 @Composable

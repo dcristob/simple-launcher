@@ -87,7 +87,8 @@ class AppContainer(context: Context) {
 
     /** The home grid and dock size; null until the settings have been read (layout writes wait for it). */
     val layoutConfig: StateFlow<LayoutConfig?> =
-        layoutConfigFlow(pendingSettings, settings).stateIn(appScope, SharingStarted.Eagerly, null)
+        layoutConfigFlow(pendingSettings, settings) { id, rows -> SnapshotStore(database).holdsImport(id, rows) }
+            .stateIn(appScope, SharingStarted.Eagerly, null)
     val layoutRepository = LayoutRepository(database, layoutConfig)
 
     /** True once the settings have been read (home waits for it, so it never shows the default grid first). */

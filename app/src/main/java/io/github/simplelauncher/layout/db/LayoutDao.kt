@@ -90,6 +90,9 @@ interface LayoutDao {
     @Insert
     suspend fun insertFolders(folders: List<FolderEntity>)
 
+    @Query("SELECT COUNT(*) FROM home_items WHERE id < :id")
+    suspend fun countBelow(id: Long): Int
+
     @Query("SELECT MAX(id) FROM home_items")
     suspend fun maxItemId(): Long?
 }

@@ -231,6 +231,8 @@
         <item quantity="one">%d folder had none of its apps installed and was left out.</item>
         <item quantity="other">%d folders had none of their apps installed and were left out.</item>
     </plurals>
+    <string name="backup_count_separator">" · "</string>
+    <string name="backup_settings_pending">Your settings couldn\'t be saved yet. They\'ll be applied the next time the launcher starts.</string>
     <string name="backup_tap_widgets">Tap each widget on the home screen to set it up.</string>
     <string name="backup_exported">Backup saved</string>
     <string name="backup_export_failed">Couldn\'t save the backup.</string>
