@@ -76,8 +76,11 @@ class CustomIconFiles(private val dir: File) {
         return m
     }
 
-    private companion object {
-        const val MAX_PX = 192
-        val NAME = Regex("""[A-Za-z0-9-]+\.png""")
+    companion object {
+        private const val MAX_PX = 192
+        private val NAME = Regex("""[A-Za-z0-9-]+\.png""")
+
+        /** Whether [name] is one this class could have made: a plain name, no path. */
+        fun isValidName(name: String): Boolean = NAME.matches(name)
     }
 }
