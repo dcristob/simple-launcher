@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.simplelauncher.apps.AppInfo
 import io.github.simplelauncher.apps.AppKey
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,5 +71,13 @@ class AppEditScreenTest {
         rule.onNodeWithText("Icon pack…").assertExists()
         rule.onNodeWithText("Image…").assertExists()
         rule.onNodeWithText("Reset").assertExists()
+    }
+
+    /** The "Name" heading starts where its field starts, not centred above it. */
+    @Test fun nameHeadingStartAligned() {
+        show()
+        val heading = rule.onNodeWithText("Name").fetchSemanticsNode().boundsInRoot
+        val field = rule.onNodeWithTag(NAME_FIELD).fetchSemanticsNode().boundsInRoot
+        assertTrue("heading at ${heading.left}, field at ${field.left}", kotlin.math.abs(heading.left - field.left) <= 3f)
     }
 }

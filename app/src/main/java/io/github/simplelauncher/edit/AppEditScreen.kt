@@ -102,7 +102,7 @@ fun AppEditScreen(
             }
             // A heading rather than a floating label, so the app's own name (the placeholder) shows
             // whenever the field is empty, focused or not.
-            Text(stringResource(R.string.edit_name), style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.edit_name), style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.Start))
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
