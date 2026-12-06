@@ -63,6 +63,19 @@ class LayoutSettingsWriterTest {
         assertEquals(30, repo.items.first().size)
     }
 
+    @Test fun columnsThenRowsBothKept() = runTest {
+        val job = Job()
+        val settings = SettingsRepository(settingsDataStore(CoroutineScope(Dispatchers.IO + job)) { File(tmp.root, "c.preferences_pb") })
+        val repo = LayoutRepository(db, settings.appearance.map { it.layout })
+        val writer = LayoutSettingsWriter(repo, settings) { 0 }
+        val a = async(Dispatchers.Default) { writer.setColumns(4) }
+        val b = async(Dispatchers.Default) { writer.setRows(4) }
+        assertTrue(a.await() && b.await())
+        val grid = settings.appearance.first().grid
+        assertEquals(4 to 4, grid.columns to grid.rows)
+        job.cancelAndJoin()
+    }
+
     @Test fun writerSerializesChanges() = runTest {
         val job = Job()
         val settings = SettingsRepository(settingsDataStore(CoroutineScope(Dispatchers.IO + job)) { File(tmp.root, "s.preferences_pb") })

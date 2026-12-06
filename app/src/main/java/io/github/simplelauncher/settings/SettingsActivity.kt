@@ -24,6 +24,7 @@ import io.github.simplelauncher.system.LauncherAccessibilityService
 import io.github.simplelauncher.ui.LauncherTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import android.widget.Toast
 import kotlinx.coroutines.withContext
 
 /** Launcher settings, in their own task (like Nova Settings). Changes apply to home immediately. */
@@ -33,9 +34,14 @@ class SettingsActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val container = (application as LauncherApplication).container
-        // Writes use the app scope, so a change isn't lost if the activity closes right away.
-        fun save(block: suspend () -> Unit) {
-            container.appScope.launch { block() }
+        // Writes use the app scope, so a change isn't lost if the activity closes right away. A write
+        // that returns false or throws is reported, never a crash.
+        fun save(block: suspend () -> Any?) {
+            container.appScope.launch {
+                guardedSave({ block() != false }) {
+                    Toast.makeText(applicationContext, R.string.save_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
         }
         setContent {
             val appearance by container.appearance.collectAsStateWithLifecycle()
@@ -94,7 +100,8 @@ class SettingsActivity : ComponentActivity() {
                             grid = appearance.grid,
                             defaultPage = appearance.general.defaultPage,
                             pageCount = pageCount,
-                            onGrid = { columns, rows -> save { container.layoutSettings.setGrid(columns, rows) } },
+                            onColumns = { columns -> save { container.layoutSettings.setColumns(columns) } },
+                            onRows = { rows -> save { container.layoutSettings.setRows(rows) } },
                             onDefaultPage = { page -> save { container.settings.update { it.copy(general = it.general.copy(defaultPage = page)) } } },
                             onBack = back,
                         )

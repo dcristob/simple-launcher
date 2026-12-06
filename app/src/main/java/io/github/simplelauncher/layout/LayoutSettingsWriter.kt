@@ -24,6 +24,16 @@ class LayoutSettingsWriter(
         a.copy(grid = GridSize(columns.coerceIn(GridSize.MIN_COLUMNS, GridSize.MAX_COLUMNS), rows.coerceIn(GridSize.MIN_ROWS, GridSize.MAX_ROWS)))
     }
 
+    /** Columns only: rows stay as stored (never a screen's possibly stale copy of them). */
+    suspend fun setColumns(columns: Int): Boolean = change { a ->
+        a.copy(grid = a.grid.copy(columns = columns.coerceIn(GridSize.MIN_COLUMNS, GridSize.MAX_COLUMNS)))
+    }
+
+    /** Rows only: columns stay as stored. */
+    suspend fun setRows(rows: Int): Boolean = change { a ->
+        a.copy(grid = a.grid.copy(rows = rows.coerceIn(GridSize.MIN_ROWS, GridSize.MAX_ROWS)))
+    }
+
     suspend fun setDockSlots(slots: Int): Boolean = change { a ->
         a.copy(dock = a.dock.copy(slots = slots.coerceIn(io.github.simplelauncher.settings.DockStyle.MIN_SLOTS, io.github.simplelauncher.settings.DockStyle.MAX_SLOTS)))
     }

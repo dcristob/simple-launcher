@@ -21,6 +21,7 @@ import io.github.simplelauncher.icons.IconPackInfo
 import io.github.simplelauncher.ui.LauncherTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import io.github.simplelauncher.settings.guardedSave
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
@@ -94,8 +95,10 @@ class FolderIconActivity : ComponentActivity() {
         val c = container
         val id = folderId
         c.appScope.launch {
-            val replaced = c.layoutRepository.setFolderIcon(id, icon) ?: return@launch
-            withContext(Dispatchers.IO) { c.iconFiles.delete(replaced) }
+            guardedSave({
+                c.layoutRepository.setFolderIcon(id, icon)?.let { withContext(Dispatchers.IO) { c.iconFiles.delete(it) } }
+                true
+            }) { Toast.makeText(applicationContext, R.string.save_failed, Toast.LENGTH_SHORT).show() }
         }
     }
 

@@ -10,7 +10,8 @@ fun HomeSettingsScreen(
     grid: GridSize,
     defaultPage: Int,
     pageCount: Int,
-    onGrid: (columns: Int, rows: Int) -> Unit,
+    onColumns: (Int) -> Unit,
+    onRows: (Int) -> Unit,
     onDefaultPage: (Int) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -22,7 +23,7 @@ fun HomeSettingsScreen(
                 range = GridSize.MIN_COLUMNS..GridSize.MAX_COLUMNS,
                 step = 1,
                 format = R.string.settings_number,
-                onChange = { onGrid(it, grid.rows) },
+                onChange = onColumns,
             )
         }
         item {
@@ -32,7 +33,7 @@ fun HomeSettingsScreen(
                 range = GridSize.MIN_ROWS..GridSize.MAX_ROWS,
                 step = 1,
                 format = R.string.settings_number,
-                onChange = { onGrid(grid.columns, it) },
+                onChange = onRows,
             )
         }
         item {

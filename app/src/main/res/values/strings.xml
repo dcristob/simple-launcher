@@ -170,6 +170,8 @@
     <string name="settings_search_apps">Search apps</string>
     <string name="dialog_ok">OK</string>
 
+    <string name="save_failed">Couldn\'t save the change</string>
+
     <!-- Backup -->
     <string name="settings_backup">Backup</string>
     <string name="settings_backup_summary">Export, import, restore</string>

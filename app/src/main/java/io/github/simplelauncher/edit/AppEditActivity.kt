@@ -28,6 +28,7 @@ import io.github.simplelauncher.icons.rememberAppIcon
 import io.github.simplelauncher.ui.LauncherTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import io.github.simplelauncher.settings.guardedSave
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
@@ -104,7 +105,7 @@ class AppEditActivity : ComponentActivity() {
                         onPickImage = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                         onResetIcon = { setIcon(null) },
                         onSave = { name ->
-                            c.appScope.launch { c.customizations.setLabel(key, name) }
+                            c.appScope.launch { guardedSave({ c.customizations.setLabel(key, name); true }) { saveFailed() } }
                             finish()
                         },
                         onBack = ::finish,
@@ -118,10 +119,14 @@ class AppEditActivity : ComponentActivity() {
     private fun setIcon(icon: IconOverride?) {
         val c = container
         c.appScope.launch {
-            val replaced = c.customizations.setIcon(key, icon) ?: return@launch
-            withContext(Dispatchers.IO) { c.iconFiles.delete(replaced) }
+            guardedSave({
+                c.customizations.setIcon(key, icon)?.let { withContext(Dispatchers.IO) { c.iconFiles.delete(it) } }
+                true
+            }) { saveFailed() }
         }
     }
+
+    private fun saveFailed() = Toast.makeText(applicationContext, R.string.save_failed, Toast.LENGTH_SHORT).show()
 
     companion object {
         private const val EXTRA_APP = "app"

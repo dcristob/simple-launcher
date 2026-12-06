@@ -123,19 +123,21 @@ class SettingsScreensTest {
         assertTrue(top("Zed") < top("Camera"))
     }
 
-    @Test fun gridSliderCallsWriter() {
-        val grids = mutableListOf<Pair<Int, Int>>()
+    @Test fun homeSlidersCallSeparately() {
+        val columns = mutableListOf<Int>()
+        val rows = mutableListOf<Int>()
         rule.setContent {
-            HomeSettingsScreen(GridSize(), defaultPage = 0, pageCount = 2, onGrid = { c, r -> grids += c to r }, onDefaultPage = {}, onBack = {})
+            HomeSettingsScreen(GridSize(), defaultPage = 0, pageCount = 2, onColumns = { columns += it }, onRows = { rows += it }, onDefaultPage = {}, onBack = {})
         }
         rule.onAllNodesWithTag(SLIDER_TAG)[0].performSemanticsAction(SemanticsActions.SetProgress) { it(4f) }
-        assertEquals(listOf(4 to 6), grids)
+        assertEquals(listOf(4), columns)
+        assertEquals(emptyList<Int>(), rows)
     }
 
     @Test fun defaultPageChoices() {
         val pages = mutableListOf<Int>()
         rule.setContent {
-            HomeSettingsScreen(GridSize(), defaultPage = 0, pageCount = 3, onGrid = { _, _ -> }, onDefaultPage = { pages += it }, onBack = {})
+            HomeSettingsScreen(GridSize(), defaultPage = 0, pageCount = 3, onColumns = {}, onRows = {}, onDefaultPage = { pages += it }, onBack = {})
         }
         rule.onNodeWithText("Default page").performClick()
         rule.onNodeWithText("Page 3").assertExists()
