@@ -1,5 +1,6 @@
 package io.github.simplelauncher.home
 
+import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -157,7 +158,8 @@ class HomeActivity : ComponentActivity() {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode == REQUEST_CONFIGURE_WIDGET) {
-            runWidgetStep(homeViewModel.onConfigureResult(resultCode == RESULT_OK))
+            val id = data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)?.takeIf { it != -1 }
+            runWidgetStep(homeViewModel.onConfigureResult(resultCode == RESULT_OK, id))
         } else {
             super.onActivityResult(requestCode, resultCode, data)
         }

@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -35,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -107,9 +109,11 @@ private fun PackIcons(
         val list = names(pack)
         value = if (first == null) list else listOf(first) + (list - first)
     }
-    val shown = remember(all, query) {
+    // Drawables the pack lists but can't load: dropped from the grid instead of left as blank cells.
+    val failed = remember(pack) { mutableStateListOf<String>() }
+    val shown = remember(all, query, failed.size) {
         val q = AppSearch.normalize(query)
-        all.orEmpty().filter { q.isEmpty() || AppSearch.normalize(it.replace('_', ' ')).contains(q) }
+        all.orEmpty().filter { it !in failed && (q.isEmpty() || AppSearch.normalize(it.replace('_', ' ')).contains(q)) }
     }
     Column {
         OutlinedTextField(
@@ -125,9 +129,12 @@ private fun PackIcons(
         } else {
             LazyVerticalGrid(columns = GridCells.Adaptive(72.dp), contentPadding = PaddingValues(8.dp)) {
                 items(shown, key = { it }) { name ->
-                    val icon by produceState<ImageBitmap?>(null, pack, name) { value = loadIcon(pack, name) }
+                    val icon by produceState<ImageBitmap?>(null, pack, name) {
+                        value = loadIcon(pack, name)
+                        if (value == null && name !in failed) failed += name
+                    }
                     Box(
-                        Modifier.aspectRatio(1f).clickable { onPick(IconOverride.Pack(pack, name)) }.padding(8.dp),
+                        Modifier.aspectRatio(1f).testTag(ICON_CELL_TAG).clickable { onPick(IconOverride.Pack(pack, name)) }.padding(8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         icon?.let { Image(it, contentDescription = name, modifier = Modifier.size(56.dp)) }
@@ -142,3 +149,6 @@ private fun PackIcons(
 private fun Message(text: String) {
     Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(24.dp))
 }
+
+/** Test tag of one icon in a pack's grid. */
+const val ICON_CELL_TAG = "icon_pack_cell"

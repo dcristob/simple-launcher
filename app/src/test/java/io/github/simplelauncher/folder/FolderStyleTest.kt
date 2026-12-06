@@ -73,7 +73,20 @@ class FolderStyleTest {
 
     @Test fun brokenCustomIconFallsBackToPreview() {
         picture(folder(5, IconOverride.Image("missing.png")))
-        assertEquals(4, rule.onAllNodesWithTag(PREVIEW_ICON_TAG).fetchSemanticsNodes().size)
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag(PREVIEW_ICON_TAG).fetchSemanticsNodes().size == 4 }
+    }
+
+    @Test fun customIconLoadingShowsNoPreview() {
+        val container = (ApplicationProvider.getApplicationContext<LauncherApplication>()).container
+        val bmp = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.RED) }
+        val name = container.iconFiles.import(ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray().inputStream())!!
+        rule.mainClock.autoAdvance = false
+        picture(folder(5, IconOverride.Image(name)))
+        // The first frame, before the image has loaded: no preview flashes in its place.
+        assertEquals(0, rule.onAllNodesWithTag(PREVIEW_ICON_TAG).fetchSemanticsNodes().size)
+        rule.mainClock.autoAdvance = true
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag(CUSTOM_ICON_TAG).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(0, rule.onAllNodesWithTag(PREVIEW_ICON_TAG).fetchSemanticsNodes().size)
     }
 
     @Test fun panelUsesFolderColour() {

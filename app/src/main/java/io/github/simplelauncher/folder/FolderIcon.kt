@@ -19,6 +19,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.collectAsState
 import io.github.simplelauncher.ui.LayoutEditItem
 import io.github.simplelauncher.settings.FolderPreview
 import io.github.simplelauncher.icons.IconCache
@@ -173,10 +175,17 @@ fun folderTitle(folder: ItemContent.Folder): String =
 fun FolderPicture(folder: ItemContent.Folder, size: Dp) {
     val cache = appContainer().iconCache
     folder.icon?.let { custom ->
-        val image by rememberAppIcon(IconCache.folderKey(custom), cache)
-        image?.let {
-            Image(it, contentDescription = null, modifier = Modifier.size(size).testTag(CUSTOM_ICON_TAG))
-            return
+        // Loading: an empty space (never a flash of the preview). Failed: the preview below.
+        when (val load = rememberFolderIcon(IconCache.folderKey(custom), cache).value) {
+            CustomIcon.Loading -> {
+                Box(Modifier.size(size))
+                return
+            }
+            is CustomIcon.Ready -> {
+                Image(load.image, contentDescription = null, modifier = Modifier.size(size).testTag(CUSTOM_ICON_TAG))
+                return
+            }
+            CustomIcon.Failed -> Unit
         }
     }
     val cover = FolderGestures.coverIcon(folder)
@@ -244,4 +253,20 @@ fun rememberMergeHover(drag: DragController, item: HomeItem): Boolean {
         }
     }
     return hovered
+}
+
+/** A custom folder icon's state: loading, loaded, or unloadable (then the preview is drawn). */
+private sealed interface CustomIcon {
+    data object Loading : CustomIcon
+    data class Ready(val image: androidx.compose.ui.graphics.ImageBitmap) : CustomIcon
+    data object Failed : CustomIcon
+}
+
+/** As [rememberAppIcon], but telling "still loading" from "couldn't load"; a reload keeps the old image meanwhile. */
+@Composable
+private fun rememberFolderIcon(key: io.github.simplelauncher.apps.AppKey, cache: IconCache): androidx.compose.runtime.State<CustomIcon> {
+    val version by cache.version.collectAsState()
+    return produceState(cache.peek(key)?.let(CustomIcon::Ready) ?: CustomIcon.Loading, key, version) {
+        value = cache.get(key)?.let(CustomIcon::Ready) ?: CustomIcon.Failed
+    }
 }

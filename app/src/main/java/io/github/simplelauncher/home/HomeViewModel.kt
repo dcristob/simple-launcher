@@ -60,7 +60,7 @@ class HomeViewModel(
 
     fun onBindResult(ok: Boolean): AddStep = track { addFlow.onBindResult(ok) }
 
-    fun onConfigureResult(ok: Boolean): AddStep = track { addFlow.onConfigureResult(ok) }
+    fun onConfigureResult(ok: Boolean, appWidgetId: Int? = null): AddStep = track { addFlow.onConfigureResult(ok, appWidgetId) }
 
     /**
      * Puts the bound widget in the layout; false (its ID freed) if there is no room or its row is gone.

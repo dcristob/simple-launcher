@@ -80,6 +80,19 @@ class WidgetAddFlowTest {
         assertEquals(101, flow.pending?.appWidgetId)
     }
 
+    @Test fun configureResultForOtherIdIgnored() {
+        start(needsConfigure = true)
+        assertEquals(AddStep.Done, flow.onConfigureResult(true, 9))
+        assertEquals(100, flow.pending?.appWidgetId)
+        assertEquals(emptyList<Int>(), binder.deleted)
+        assertEquals(AddStep.Place(PendingWidget(100, provider, span, true, AddTarget.FirstFree(0))), flow.onConfigureResult(true, 100))
+    }
+
+    @Test fun configureResultWithoutIdAccepted() {
+        start(needsConfigure = true)
+        assertEquals(AddStep.Place(PendingWidget(100, provider, span, true, AddTarget.FirstFree(0))), flow.onConfigureResult(true, null))
+    }
+
     @Test fun strayResultIsIgnored() {
         assertEquals(AddStep.Done, flow.onConfigureResult(true))
         assertEquals(AddStep.Done, flow.onBindResult(true))

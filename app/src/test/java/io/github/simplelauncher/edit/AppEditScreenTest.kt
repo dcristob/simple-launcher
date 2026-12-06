@@ -53,6 +53,12 @@ class AppEditScreenTest {
         assertEquals("", fieldText())
     }
 
+    @Test fun nameHintShownUnfocused() {
+        show()
+        rule.onNodeWithText("Gmail").assertExists() // the placeholder, without touching the field
+        rule.onNodeWithText("Name").assertExists()
+    }
+
     @Test fun renamedAppPrefillsCustomName() {
         show(app = gmail.copy(label = "Mail"))
         assertEquals("Mail", fieldText())

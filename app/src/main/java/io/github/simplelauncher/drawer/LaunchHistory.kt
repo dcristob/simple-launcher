@@ -8,7 +8,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.simplelauncher.apps.AppKey
 import io.github.simplelauncher.settings.DrawerRow
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.io.IOException
@@ -51,8 +52,14 @@ object LaunchHistory {
 class LaunchHistoryRepository(private val store: DataStore<Preferences>, private val now: () -> Long = System::currentTimeMillis) {
     private val key = stringPreferencesKey("launches")
 
+    /** A read error gives an empty history once, then the file is read again: the flow never ends. */
     val launches: Flow<List<Launch>> = store.data
-        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .retryWhen { e, attempt ->
+            if (e !is IOException) return@retryWhen false
+            if (attempt == 0L) emit(emptyPreferences())
+            delay(RETRY_MS)
+            true
+        }
         .map { LaunchHistory.decode(it[key].orEmpty()) }
 
     suspend fun record(app: AppKey) {
@@ -69,5 +76,9 @@ class LaunchHistoryRepository(private val store: DataStore<Preferences>, private
     /** Clears the history whenever [rows] turns the drawer row off, so turning it on starts empty. */
     suspend fun clearWhenOff(rows: Flow<DrawerRow>) {
         rows.distinctUntilChanged().collect { if (it == DrawerRow.OFF) clear() }
+    }
+
+    private companion object {
+        const val RETRY_MS = 1_000L
     }
 }

@@ -100,10 +100,12 @@ fun AppEditScreen(
                     DropdownMenuItem(text = { Text(stringResource(R.string.edit_icon_reset)) }, onClick = { menuOpen = false; onResetIcon() })
                 }
             }
+            // A heading rather than a floating label, so the app's own name (the placeholder) shows
+            // whenever the field is empty, focused or not.
+            Text(stringResource(R.string.edit_name), style = MaterialTheme.typography.labelLarge)
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text(stringResource(R.string.edit_name)) },
                 placeholder = { Text(app.systemLabel) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag(NAME_FIELD),

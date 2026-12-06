@@ -104,8 +104,13 @@ class WidgetAddFlow(private val binder: WidgetBinder) {
         return if (ok) afterBind(p) else cancel()
     }
 
-    fun onConfigureResult(ok: Boolean): AddStep {
+    /**
+     * The configure screen's result. [appWidgetId] is the ID the result names, if it names one: a
+     * result for another widget (a stale screen finishing late) is ignored and the pending one kept.
+     */
+    fun onConfigureResult(ok: Boolean, appWidgetId: Int? = null): AddStep {
         val p = pending ?: return AddStep.Done
+        if (appWidgetId != null && appWidgetId != p.appWidgetId) return AddStep.Done
         return if (ok) AddStep.Place(p) else cancel()
     }
 
