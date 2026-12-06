@@ -74,4 +74,22 @@ interface LayoutDao {
 
     @Query("UPDATE home_items SET x = :x WHERE id = :id")
     suspend fun setRank(id: Long, x: Int)
+
+    @Query("DELETE FROM home_items")
+    suspend fun clearItems()
+
+    @Query("DELETE FROM folders")
+    suspend fun clearFolders()
+
+    @Query("DELETE FROM layout_meta")
+    suspend fun clearMeta()
+
+    @Insert
+    suspend fun insertAll(items: List<HomeItemEntity>)
+
+    @Insert
+    suspend fun insertFolders(folders: List<FolderEntity>)
+
+    @Query("SELECT MAX(id) FROM home_items")
+    suspend fun maxItemId(): Long?
 }

@@ -31,4 +31,10 @@ interface CustomizationDao {
 
     @Query("SELECT iconFile FROM app_customizations WHERE iconFile IS NOT NULL")
     suspend fun iconFiles(): List<String>
+
+    @Query("DELETE FROM app_customizations")
+    suspend fun clear()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putAll(rows: List<AppCustomizationEntity>)
 }

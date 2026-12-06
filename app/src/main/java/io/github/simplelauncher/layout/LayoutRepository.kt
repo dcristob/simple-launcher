@@ -439,7 +439,8 @@ class LayoutRepository(private val db: LauncherDatabase, private val configs: Fl
         },
     )
 
-    private companion object {
+    /** How a folder's swipe action is stored in `folders.swipeAction` (persisted: never rename). */
+    companion object {
         const val SWIPE_NONE = "NONE"
         const val SWIPE_FIRST_APP = "FIRST_APP"
         const val SWIPE_APP = "APP"
@@ -448,7 +449,7 @@ class LayoutRepository(private val db: LauncherDatabase, private val configs: Fl
         const val SWIPE_ACTION_PREFIX = "ACTION:"
 
         /** "ACTION:NONE" is plain None; anything unreadable is the default, FirstApp. */
-        fun globalSwipe(stored: String): SwipeAction {
+        private fun globalSwipe(stored: String): SwipeAction {
             if (!stored.startsWith(SWIPE_ACTION_PREFIX)) return SwipeAction.FirstApp
             return when (val action = ActionCodec.decode(stored.removePrefix(SWIPE_ACTION_PREFIX))) {
                 null -> SwipeAction.FirstApp

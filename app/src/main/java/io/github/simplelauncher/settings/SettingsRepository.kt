@@ -7,7 +7,6 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
-import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.simplelauncher.gestures.ActionCodec
 import io.github.simplelauncher.gestures.Gesture
 import io.github.simplelauncher.gestures.GestureBindings
@@ -16,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
 import java.io.File
@@ -79,7 +79,16 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         false
     }
 
-    private fun keyFor(gesture: Gesture) = stringPreferencesKey("gesture.${gesture.name}")
+    private fun keyFor(gesture: Gesture) = SettingsCodec.gestureKey(gesture)
+
+    /** Every stored value, by key name (for a backup). Throws [IOException] if the file can't be read. */
+    suspend fun storedValues(): Map<String, Any> = with(SettingsCodec) { store.data.first().values() }
+
+    /** Replaces every stored value with [values], in one edit. False if the file couldn't be written. */
+    suspend fun replaceAll(values: Map<String, Any>): Boolean = write { prefs ->
+        prefs.clear()
+        with(SettingsCodec) { values.forEach { (k, v) -> prefs.putValue(k, v) } }
+    }
 
     private companion object {
         const val RETRY_MS = 1_000L
