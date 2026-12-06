@@ -176,7 +176,8 @@ class BackupManagerTest {
         val writer = io.github.simplelauncher.layout.LayoutSettingsWriter(old.layout, settings) { 0 }
         val m = BackupManager(
             SnapshotStore(old.db), settings, old.iconFiles, old.backupsDir, old.pending, old.lock, writer,
-            { old.profiles }, { AppPresence.Present }, { AppPresence.Present }, { true }, "t", { 0L },
+            { old.profiles }, { AppPresence.Present }, { AppPresence.Present }, { true }, "t",
+            io.github.simplelauncher.nova.NovaBackupReader(File(old.dir, "nova-import")), { 0L },
         )
         val ready = m.read(ByteArrayInputStream(bytes))
         failWrites = true
@@ -266,7 +267,8 @@ class BackupManagerTest {
         })
         val m = BackupManager(
             SnapshotStore(old.db), broken, old.iconFiles, old.backupsDir, old.pending, old.lock, old.writer,
-            { old.profiles }, { AppPresence.Present }, { AppPresence.Present }, { true }, "t", { 0L },
+            { old.profiles }, { AppPresence.Present }, { AppPresence.Present }, { true }, "t",
+            io.github.simplelauncher.nova.NovaBackupReader(File(old.dir, "nova-import")), { 0L },
         )
         val out = ByteArrayOutputStream()
         expectError(BackupError.READ_FAILED) { m.export(out) }

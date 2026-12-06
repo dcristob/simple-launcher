@@ -50,6 +50,7 @@ import io.github.simplelauncher.backup.PendingSettings
 import io.github.simplelauncher.backup.SnapshotStore
 import io.github.simplelauncher.backup.androidProfileMap
 import io.github.simplelauncher.backup.layoutConfigFlow
+import io.github.simplelauncher.nova.NovaBackupReader
 
 /** Manual dependency container, one per process. */
 class AppContainer(context: Context) {
@@ -132,6 +133,7 @@ class AppContainer(context: Context) {
         widgetPresence = { provider -> widgets.presence(provider) },
         packInstalled = { pkg -> runCatching { iconPacks.installed().any { it.packageName == pkg } }.getOrDefault(true) },
         appVersion = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty(),
+        novaReader = NovaBackupReader(File(context.cacheDir, "nova-import")),
     )
 
     init {

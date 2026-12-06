@@ -49,6 +49,7 @@ class BackupFixture(val dir: File, val db: LauncherDatabase = inMemoryDb()) {
         packInstalled = { true },
         appVersion = "test",
         now = { 1_765_000_000_000 },
+        novaReader = io.github.simplelauncher.nova.NovaBackupReader(File(dir, "nova-import")),
     )
 
     /** A new image in the icons folder, a solid [color] square. */

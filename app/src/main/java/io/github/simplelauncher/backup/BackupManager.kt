@@ -5,6 +5,8 @@ import io.github.simplelauncher.apps.CustomIconFiles
 import io.github.simplelauncher.layout.AppPresence
 import io.github.simplelauncher.layout.LayoutSettingsWriter
 import io.github.simplelauncher.layout.db.HomeItemEntity
+import io.github.simplelauncher.nova.NovaBackupReader
+import io.github.simplelauncher.nova.NovaSummary
 import io.github.simplelauncher.settings.SettingsRepository
 import io.github.simplelauncher.widget.WidgetProvider
 import kotlinx.coroutines.CancellationException
@@ -32,6 +34,8 @@ data class ImportPreview(
     val columns: Int,
     val rows: Int,
     val report: ImportReport,
+    /** For a Nova backup: what it brings and skips beyond the layout; null for our own backups. */
+    val nova: NovaSummary? = null,
 )
 
 /** A backup read, checked and resolved against this install, waiting to be applied. */
@@ -60,6 +64,7 @@ class BackupManager(
     private val widgetPresence: suspend (WidgetProvider) -> AppPresence,
     private val packInstalled: (String) -> Boolean,
     private val appVersion: String,
+    private val novaReader: NovaBackupReader,
     private val now: () -> Long = System::currentTimeMillis,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
@@ -94,6 +99,44 @@ class BackupManager(
         val backup = BackupJson.decode(archive.json)
         // Our exports only name images they contain: a missing one means a cut-off or altered file.
         if (!archive.images.keys.containsAll(imagesOf(backup))) throw BackupException(BackupError.DAMAGED)
+        prepare(backup, archive.images, nova = null)
+    }
+
+    /**
+     * Reads a Nova Launcher backup and works out what it will restore here. Changes nothing. Nova
+     * brings the layout, grid sizes and the gestures it maps; the current customizations and every
+     * other setting are kept (M8 decision 1). Throws [BackupException].
+     */
+    suspend fun readNova(input: InputStream): ReadyImport = withContext(io) {
+        val nova = novaReader.read(input)
+        val snapshot = try {
+            store.read()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw BackupException(BackupError.READ_FAILED, e)
+        }
+        val values = try {
+            settings.storedValues()
+        } catch (e: IOException) {
+            throw BackupException(BackupError.READ_FAILED, e)
+        }
+        val current = BackupExport.toBackup(snapshot, values, profiles(), { iconFiles.file(it) != null }, now(), appVersion)
+        val merged = nova.backup.copy(customizations = current.customizations, settings = current.settings + nova.backup.settings)
+        // Through the codec, so a Nova backup meets every check and limit our own backups do.
+        val backup = BackupJson.decode(BackupJson.encode(merged))
+        val images = imagesOf(backup).associateWith { name ->
+            try {
+                iconFiles.file(name)?.readBytes() ?: throw BackupException(BackupError.READ_FAILED)
+            } catch (e: IOException) {
+                throw BackupException(BackupError.READ_FAILED, e)
+            }
+        }
+        prepare(backup, images, nova.summary)
+    }
+
+    /** A checked backup resolved against this install, with its preview. */
+    private suspend fun prepare(backup: Backup, images: Map<String, ByteArray>, nova: NovaSummary?): ReadyImport {
         val plan = BackupRestore.plan(backup, profiles(), presence, widgetPresence, packInstalled)
         val config = BackupRestore.layoutConfig(plan)
         val rows = BackupRestore.toRows(plan, config, 1, emptyMap())
@@ -106,8 +149,9 @@ class BackupManager(
             columns = config.columns,
             rows = config.rows,
             report = plan.report,
+            nova = nova,
         )
-        ReadyImport(preview, plan, archive.images)
+        return ReadyImport(preview, plan, images)
     }
 
     /**
