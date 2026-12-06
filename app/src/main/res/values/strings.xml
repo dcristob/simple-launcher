@@ -261,8 +261,8 @@
         <item quantity="other">%1$d shortcuts aren\'t supported and are skipped.</item>
     </plurals>
     <plurals name="backup_nova_skipped_gestures">
-        <item quantity="one">%1$d gesture uses a Nova action Simple Launcher doesn\'t have; it stays as it is.</item>
-        <item quantity="other">%1$d gestures use Nova actions Simple Launcher doesn\'t have; they stay as they are.</item>
+        <item quantity="one">%1$d gesture or folder swipe uses a Nova action Simple Launcher doesn\'t have, so it isn\'t imported.</item>
+        <item quantity="other">%1$d gestures or folder swipes use Nova actions Simple Launcher doesn\'t have, so they aren\'t imported.</item>
     </plurals>
     <plurals name="backup_nova_other_items">
         <item quantity="one">%1$d other Nova item is skipped.</item>

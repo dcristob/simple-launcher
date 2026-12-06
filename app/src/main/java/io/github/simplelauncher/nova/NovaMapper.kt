@@ -136,7 +136,8 @@ object NovaMapper {
 
         var gestures = 0
         for ((key, value) in prefs) {
-            if (!key.startsWith("gesture_") && key !in GESTURES) continue
+            // Bindings are strings; other `gesture_*` prefs are Nova flags, not gestures.
+            if ((!key.startsWith("gesture_") && key !in GESTURES) || value !is String) continue
             val gesture = GESTURES[key]
             val target = (value as? String)?.let(NovaIntents::parseAction)?.target()
             val setting = when (target) {
@@ -171,7 +172,7 @@ object NovaMapper {
         val x = cell(row.cellX)
         return if (row.container == DOCK) {
             // Later Nova dock pages continue past the last slot; LayoutFit moves them as dock overflow.
-            Place(Container.DOCK, 0, (row.screen * dockColumns + x).coerceAtMost(MAX_CELL), 0)
+            Place(Container.DOCK, 0, (row.screen.toLong() * dockColumns + x).coerceIn(0, MAX_CELL.toLong()).toInt(), 0)
         } else {
             if (row.screen >= pageCount) return null
             Place(Container.DESKTOP, row.screen, x, cell(row.cellY))

@@ -116,4 +116,20 @@ class NovaDbTest {
         assertArrayEquals(before, f.readBytes())
         assertEquals(mtime, f.lastModified())
     }
+
+    @Test fun longTextTooLarge() {
+        val long = NovaFixture.app(1, -100, 0, 0.0, 0.0, "com.example.a").copy(title = "x".repeat(NovaDb.MAX_TEXT + 1))
+        assertError(BackupError.TOO_LARGE, NovaFixture.db(file(), listOf(long)))
+    }
+
+    @Test fun virtualTableDamaged() {
+        val f = file()
+        SQLiteDatabase.openOrCreateDatabase(f, null).use {
+            it.execSQL(
+                "CREATE VIRTUAL TABLE favorites USING fts4(_id, container, screen, cellX, cellY, spanX, spanY, itemType, intent, " +
+                    "appWidgetProvider, profileId, rank, title)",
+            )
+        }
+        assertError(BackupError.DAMAGED, f)
+    }
 }

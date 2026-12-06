@@ -298,4 +298,16 @@ class BackupManagerTest {
         assertEquals(3, m.readBeforeImport().preview.apps)
         assertFalse(File(old.backupsDir, "before-import.zip.tmp").exists())
     }
+
+    /** If the pre-import copy can't take its place, no stale copy from an older import is offered as undo. */
+    @Test fun undoCopyDroppedWhenRenameFails() = runTest {
+        seedOld()
+        val m = old.manager()
+        m.apply(m.read(ByteArrayInputStream(otherBackup())))
+        assertNotNull(m.lastBeforeImport())
+        val failing = old.manager(rename = { _, _ -> false })
+        failing.apply(failing.read(ByteArrayInputStream(otherBackup())))
+        assertNull(failing.lastBeforeImport())
+        assertFalse(File(old.backupsDir, "before-import.zip.tmp").exists())
+    }
 }

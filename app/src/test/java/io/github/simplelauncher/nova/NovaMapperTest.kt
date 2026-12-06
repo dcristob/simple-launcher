@@ -222,6 +222,16 @@ class NovaMapperTest {
         assertEquals(listOf(BackupJson.MAX_SPAN - 1, BackupJson.MAX_SPAN - 1), r.backup.items.map { it.x })
     }
 
+    @Test fun hugeDockPageClamped() {
+        val r = map(listOf(app(1, -101, Int.MAX_VALUE, 3.0, 0.0, "com.example.a")), mapOf("dock_grid_cols" to 2))
+        assertEquals(BackupJson.MAX_SPAN - 1, r.backup.items.single().x)
+    }
+
+    @Test fun nonBindingGesturePrefsNotCounted() {
+        val r = map(emptyList(), mapOf("gesture_enabled" to true, "gesture_sensitivity" to 3, "gesture_pinch_out" to NovaFixture.novaAction("SHOW_PREVIEWS")))
+        assertEquals(1, r.summary.skippedGestures)
+    }
+
     @Test fun drawerFoldersPassedThrough() {
         assertEquals(7, map(emptyList(), drawerFolders = 7).summary.drawerFolders)
     }

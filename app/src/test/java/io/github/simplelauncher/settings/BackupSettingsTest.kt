@@ -5,6 +5,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.runtime.getValue
@@ -191,11 +193,17 @@ class BackupSettingsTest {
         shows("Nova backup from")
         shows("5 gestures will be imported")
         shows("2 shortcuts aren't supported")
-        shows("1 gesture uses")
+        shows("1 gesture or folder swipe uses")
+        shows("isn't imported")
         shows("drawer folders")
         shows("Not in Nova backups")
         shows("saved first")
         rule.onNode(hasText("other Nova items", substring = true)).assertDoesNotExist()
+    }
+
+    @Test fun longConfirmScrolls() {
+        screen(BackupUiState.Confirm(novaPreview.copy(report = ImportReport(skippedApps = 3, skippedWidgets = 1, droppedFolders = 1, widgetsToSetUp = 2, missingIconPack = "p")), undo = false))
+        rule.onNode(hasText("saved first", substring = true)).performScrollTo().assertIsDisplayed()
     }
 
     @Test fun ownBackupConfirmUnchanged() {

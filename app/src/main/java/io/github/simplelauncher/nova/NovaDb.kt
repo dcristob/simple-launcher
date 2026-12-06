@@ -37,6 +37,8 @@ data class NovaTables(val rows: List<NovaRow>, val drawerFolders: Int)
  * Deleting the file is the caller's job.
  */
 object NovaDb {
+    /** The longest text value read from a row; a longer one is TOO_LARGE (a hostile file, not a layout). */
+    const val MAX_TEXT = 8_192
     private val MAGIC = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
     private val REQUIRED = listOf(
         "_id", "container", "screen", "cellX", "cellY", "spanX", "spanY", "itemType", "intent",
@@ -88,16 +90,25 @@ object NovaDb {
     }
 
     private fun readFavorites(db: SQLiteDatabase, maxRows: Int): List<NovaRow> {
-        val type = db.rawQuery("SELECT type FROM sqlite_master WHERE name = 'favorites'", null).use { c ->
-            if (c.moveToFirst()) c.getString(0) else null
+        // A plain table only: a virtual table (fts, rtree…) would run module code over the file's data.
+        val (type, schema) = db.rawQuery("SELECT type, sql FROM sqlite_master WHERE name = 'favorites'", null).use { c ->
+            if (c.moveToFirst()) c.getString(0) to c.getString(1) else null to null
         }
-        if (type != "table") throw BackupException(BackupError.DAMAGED)
+        if (type != "table" || schema == null || !schema.trimStart().startsWith("CREATE TABLE", ignoreCase = true)) {
+            throw BackupException(BackupError.DAMAGED)
+        }
         val columns = db.rawQuery("PRAGMA table_info(favorites)", null).use { c ->
             val name = c.getColumnIndexOrThrow("name")
             buildSet { while (c.moveToNext()) add(c.getString(name)) }
         }
         if (!columns.containsAll(REQUIRED)) throw BackupException(BackupError.DAMAGED)
         val fling = if ("flingUpIntent" in columns) "flingUpIntent" else "NULL AS flingUpIntent"
+        // Text longer than any real layout holds is refused before it is read into memory.
+        val text = listOf("intent", "appWidgetProvider", "title", if ("flingUpIntent" in columns) "flingUpIntent" else null).filterNotNull()
+        val tooLong = text.joinToString(" OR ") { "length($it) > $MAX_TEXT" }
+        db.rawQuery("SELECT EXISTS (SELECT 1 FROM favorites WHERE $tooLong)", null).use { c ->
+            if (c.moveToFirst() && c.getInt(0) != 0) throw BackupException(BackupError.TOO_LARGE)
+        }
         val sql = "SELECT ${REQUIRED.joinToString()}, $fling FROM favorites LIMIT ${maxRows + 1}"
         return db.rawQuery(sql, null).use { c ->
             if (c.count > maxRows) throw BackupException(BackupError.TOO_LARGE)

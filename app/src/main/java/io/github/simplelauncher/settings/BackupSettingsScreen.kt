@@ -1,6 +1,8 @@
 package io.github.simplelauncher.settings
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -144,7 +146,8 @@ private fun DoneLines(r: ImportReport, imported: String? = null, skips: List<Str
 
 @Composable
 private fun Lines(vararg lines: String?) {
-    Column {
+    // Scrolls: a Nova preview can be taller than the dialog at large font sizes.
+    Column(Modifier.verticalScroll(rememberScrollState())) {
         lines.filterNotNull().forEachIndexed { i, line ->
             if (i > 0) Spacer(Modifier.height(8.dp))
             Text(line)

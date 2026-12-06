@@ -67,6 +67,8 @@ class BackupManager(
     private val novaReader: NovaBackupReader,
     private val now: () -> Long = System::currentTimeMillis,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Moves the pre-import copy into place; a parameter so tests can make it fail. */
+    private val rename: (File, File) -> Boolean = File::renameTo,
 ) {
     private val beforeImport get() = File(backupsDir, BEFORE_IMPORT)
 
@@ -185,7 +187,8 @@ class BackupManager(
                         if (e is CancellationException) throw e
                         throw BackupException(BackupError.WRITE_FAILED, e)
                     }
-                    current.renameTo(beforeImport)
+                    // If the copy can't take its place, offer no undo rather than an older import's copy.
+                    if (!rename(current, beforeImport)) beforeImport.delete()
                     val written = finishSettings() || finishSettings()
                     sweepLocked()
                     ready.plan.report.copy(settingsPending = !written)

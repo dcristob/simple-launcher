@@ -35,7 +35,7 @@ class BackupFixture(val dir: File, val db: LauncherDatabase = inMemoryDb()) {
     var profiles = ProfileMap(mapOf(0L to ProfileKind.PERSONAL, 10L to ProfileKind.WORK))
     var missing: Set<String> = emptySet()
 
-    fun manager(store: SnapshotStore = SnapshotStore(db), backups: File = backupsDir) = BackupManager(
+    fun manager(store: SnapshotStore = SnapshotStore(db), backups: File = backupsDir, rename: (File, File) -> Boolean = File::renameTo) = BackupManager(
         store = store,
         settings = settings,
         iconFiles = iconFiles,
@@ -50,6 +50,7 @@ class BackupFixture(val dir: File, val db: LauncherDatabase = inMemoryDb()) {
         appVersion = "test",
         now = { 1_765_000_000_000 },
         novaReader = io.github.simplelauncher.nova.NovaBackupReader(File(dir, "nova-import")),
+        rename = rename,
     )
 
     /** A new image in the icons folder, a solid [color] square. */
