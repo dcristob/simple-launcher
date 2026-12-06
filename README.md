@@ -33,7 +33,33 @@ Simple Launcher exists because a long-time favourite launcher was sold and start
 - **Expand status bar.** Lets swipe down open notifications (and quick settings) even when the accessibility service is off.
 - **Widgets.** The first time you add a widget, Android asks whether Simple Launcher may create widgets and show their content. What a widget shows comes from its own app; the launcher only displays it.
 
-## Building
+## Install
+
+1. On your phone, open the [latest release](https://github.com/dcristob/simple-launcher/releases/latest) and download the `simple-launcher-….apk` file.
+2. Open it. Android asks you to allow installing apps from your browser (or file manager) the first time; allow it, then tap **Install**.
+3. Press **Home** and pick **Simple Launcher**, choosing **Always**. If Android doesn't ask, go to *Settings → Apps → Default apps → Home app*.
+
+Requires Android 9 or newer. Every change merged into `main` is built and published as a new release automatically, so to update, install the newer APK over the old one: your layout and settings are kept. To go back to your previous launcher, choose it in *Settings → Apps → Default apps → Home app*.
+
+Coming from Nova Launcher? Make a backup in Nova (*Nova Settings → Backup & restore → Backup*), then in Simple Launcher choose **Launcher settings → Backup → Import Nova backup** (see below).
+
+## Using it
+
+- **Settings** are in the app drawer as **Launcher settings**, or long-press an empty spot on the home screen (which also has **Widgets**). They are grouped by area: Home, Dock, Drawer, Folders, Icons, Labels, Gestures, General and Backup.
+- **App drawer:** swipe up on the home screen. Start typing to search; accents and case don't matter.
+- **Move things:** long-press an app, folder or widget and drag it. Drop an app onto another to make a folder. Hold it at the screen edge to change pages.
+- **Edit an app:** long-press it and choose **Edit** to rename it or change its icon. The same menu has app shortcuts, **App info** and **Uninstall**.
+- **Folders:** long-press a folder and choose **Edit folder** to rename it, change its icon (**Icon…**) or set a swipe-up action, such as opening the first app in it.
+- **Gestures:** *Gestures* settings assign double-tap, swipes up and down, two-finger swipes, pinch and the Home button. Double-tap to lock needs the optional accessibility service (see [Permissions](#permissions)).
+- **Lock home layout:** *General → Lock home layout* stops accidental moves and removals.
+
+### Backup and restore
+
+**Backup → Export backup** saves your home screen, dock, folders, per-app names and icons, and every setting to a `.zip` wherever you choose (the system file picker, so no storage permission). **Import backup** shows what a backup contains, then replaces your setup with it; your current setup is saved first, and **Restore setup from before the last import** brings it back. Widgets come back as "Tap to set up", and apps that aren't installed are skipped. Work-profile apps go back to your work profile. The backup never leaves your device unless you put it somewhere that syncs.
+
+**Backup → Import Nova backup** takes a `.novabackup` from Nova Launcher and replaces your home screen and dock with its layout: pages, folders (name, apps, swipe action), widgets (as "Tap to set up"), the grid, dock and drawer size, and the gestures Simple Launcher has. It shows what it will bring and what it skips (shortcuts, Nova-only actions, drawer folders) before changing anything. Your app names, icons, hidden apps, icon pack and other settings stay as they are, and the same undo works.
+
+## Building from source
 
 Requirements: JDK 17 and the Android SDK (set `sdk.dir` in `local.properties` or `ANDROID_HOME`).
 
@@ -41,21 +67,10 @@ Requirements: JDK 17 and the Android SDK (set `sdk.dir` in `local.properties` or
 ./gradlew assembleDebug                 # build
 ./gradlew testDebugUnitTest lintDebug   # unit tests and lint
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell cmd role add-role-holder android.app.role.HOME io.github.simplelauncher   # make it the Home app
 ```
 
-Then press Home on your phone and pick **Simple Launcher**, or make it the default directly:
-
-```sh
-adb shell cmd role add-role-holder android.app.role.HOME io.github.simplelauncher
-```
-
-Settings are in the drawer as **Launcher settings**, or long-press an empty spot on the home screen (which also has **Widgets**). Long-press any app and choose **Edit** to rename it or change its icon. Settings are grouped by area: Home, Dock, Drawer, Folders, Icons, Labels, Gestures, General and Backup. A folder's own icon is set from its **Edit** dialog (**Icon…**). **General → Lock home layout** stops accidental moves and removals.
-
-**Backup → Export backup** saves your home screen, dock, folders, per-app names and icons, and every setting to a `.zip` wherever you choose (the system file picker, so no storage permission). **Import backup** shows what a backup contains, then replaces your setup with it; your current setup is saved first, and **Restore setup from before the last import** brings it back. Widgets come back as "Tap to set up", and apps that aren't installed are skipped. Work-profile apps go back to your work profile. The backup never leaves your device unless you put it somewhere that syncs.
-
-**Backup → Import Nova backup** takes a `.novabackup` from Nova Launcher and replaces your home screen and dock with its layout: pages, folders (name, apps, swipe action), widgets (as "Tap to set up"), the grid, dock and drawer size, and the gestures Simple Launcher has. It shows what it will bring and what it skips (shortcuts, Nova-only actions, drawer folders) before changing anything. Your app names, icons, hidden apps, icon pack and other settings stay as they are, and the same undo works.
-
-To go back to your previous launcher, choose it in *Settings → Apps → Default apps → Home app*.
+A debug build is signed with your own debug key, so it can't be installed over a release APK (or the other way round) without uninstalling first, which loses the layout. Export a backup before switching.
 
 ## Contributing
 
