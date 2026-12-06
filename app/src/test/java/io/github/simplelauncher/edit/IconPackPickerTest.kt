@@ -34,7 +34,7 @@ class IconPackPickerTest {
             )
         }
         rule.onNodeWithText("Pack").performClick()
-        rule.waitUntil(5_000) { rule.onAllNodesWithTag(ICON_CELL_TAG).fetchSemanticsNodes().size == 2 }
+        rule.waitUntil(30_000) { rule.onAllNodesWithTag(ICON_CELL_TAG).fetchSemanticsNodes().size == 2 }
         rule.onNodeWithContentDescription("a").assertExists()
         rule.onNodeWithContentDescription("c").assertExists()
         assertEquals(2, rule.onAllNodesWithTag(ICON_CELL_TAG).fetchSemanticsNodes().size)

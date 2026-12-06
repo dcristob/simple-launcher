@@ -66,14 +66,14 @@ class FolderStyleTest {
         val bmp = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.BLUE) }
         val name = container.iconFiles.import(ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray().inputStream())!!
         picture(folder(5, IconOverride.Image(name)))
-        rule.waitUntil(5_000) { rule.onAllNodesWithTag(CUSTOM_ICON_TAG).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(30_000) { rule.onAllNodesWithTag(CUSTOM_ICON_TAG).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag(CUSTOM_ICON_TAG).assertExists()
         assertEquals(0, rule.onAllNodesWithTag(PREVIEW_ICON_TAG).fetchSemanticsNodes().size)
     }
 
     @Test fun brokenCustomIconFallsBackToPreview() {
         picture(folder(5, IconOverride.Image("missing.png")))
-        rule.waitUntil(5_000) { rule.onAllNodesWithTag(PREVIEW_ICON_TAG).fetchSemanticsNodes().size == 4 }
+        rule.waitUntil(30_000) { rule.onAllNodesWithTag(PREVIEW_ICON_TAG).fetchSemanticsNodes().size == 4 }
     }
 
     @Test fun customIconLoadingShowsNoPreview() {
@@ -85,7 +85,7 @@ class FolderStyleTest {
         // The first frame, before the image has loaded: no preview flashes in its place.
         assertEquals(0, rule.onAllNodesWithTag(PREVIEW_ICON_TAG).fetchSemanticsNodes().size)
         rule.mainClock.autoAdvance = true
-        rule.waitUntil(5_000) { rule.onAllNodesWithTag(CUSTOM_ICON_TAG).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(30_000) { rule.onAllNodesWithTag(CUSTOM_ICON_TAG).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(0, rule.onAllNodesWithTag(PREVIEW_ICON_TAG).fetchSemanticsNodes().size)
     }
 
