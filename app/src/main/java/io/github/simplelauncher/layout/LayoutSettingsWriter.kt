@@ -28,6 +28,9 @@ class LayoutSettingsWriter(
         a.copy(dock = a.dock.copy(slots = slots.coerceIn(io.github.simplelauncher.settings.DockStyle.MIN_SLOTS, io.github.simplelauncher.settings.DockStyle.MAX_SLOTS)))
     }
 
+    /** Runs [block] while no grid or dock change can run (a backup import replaces the whole layout). */
+    suspend fun <T> exclusive(block: suspend () -> T): T = mutex.withLock { block() }
+
     private suspend fun change(edit: (io.github.simplelauncher.settings.Appearance) -> io.github.simplelauncher.settings.Appearance): Boolean =
         mutex.withLock {
             val target = edit(settings.appearance.first()).layout

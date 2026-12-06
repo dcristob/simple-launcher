@@ -44,6 +44,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import io.github.simplelauncher.backup.BackupManager
+import io.github.simplelauncher.backup.PendingSettings
+import io.github.simplelauncher.backup.SnapshotStore
+import io.github.simplelauncher.backup.androidProfileMap
+import io.github.simplelauncher.backup.layoutConfigFlow
 
 /** Manual dependency container, one per process. */
 class AppContainer(context: Context) {
@@ -59,6 +65,9 @@ class AppContainer(context: Context) {
     val appRepository = AppRepository(appSource, appScope, Dispatchers.IO, customizations.all)
     val iconFiles = CustomIconFiles(File(context.filesDir, "icons"))
 
+    /** Held while an image is saved and until its row is stored, and by the sweep, so the sweep never takes it. */
+    val iconFilesLock = Mutex()
+
     /** The one settings DataStore of this process; both activities share it. */
     val settings = SettingsRepository(
         settingsDataStore(CoroutineScope(appScope.coroutineContext + Dispatchers.IO)) {
@@ -73,9 +82,12 @@ class AppContainer(context: Context) {
         },
     )
 
+    /** An interrupted import's settings, finished before the layout reads its grid. */
+    private val pendingSettings = PendingSettings(File(context.filesDir, "backups/pending-settings.json"))
+
     /** The home grid and dock size; null until the settings have been read (layout writes wait for it). */
     val layoutConfig: StateFlow<LayoutConfig?> =
-        settings.storedAppearance.map { it.layout }.stateIn(appScope, SharingStarted.Eagerly, null)
+        layoutConfigFlow(pendingSettings, settings).stateIn(appScope, SharingStarted.Eagerly, null)
     val layoutRepository = LayoutRepository(database, layoutConfig)
 
     /** True once the settings have been read (home waits for it, so it never shows the default grid first). */
@@ -105,6 +117,22 @@ class AppContainer(context: Context) {
     val widgetHost = LauncherWidgetHost(context)
     val widgets = AndroidWidgets(context, widgetHost) { cellSize.value }
 
+    /** Export and import of the whole setup (Settings → Backup). */
+    val backup = BackupManager(
+        store = SnapshotStore(database),
+        settings = settings,
+        iconFiles = iconFiles,
+        backupsDir = File(context.filesDir, "backups"),
+        pending = pendingSettings,
+        iconFilesLock = iconFilesLock,
+        writer = layoutSettings,
+        profiles = { androidProfileMap(context) },
+        presence = { key -> appSource.presence(key) },
+        widgetPresence = { provider -> widgets.presence(provider) },
+        packInstalled = { pkg -> runCatching { iconPacks.installed().any { it.packageName == pkg } }.getOrDefault(true) },
+        appVersion = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty(),
+    )
+
     init {
         appActions.onLaunched = { key ->
             if (appearance.value.drawer.row != DrawerRow.OFF) appScope.launch { launchHistory.record(key) }
@@ -124,10 +152,8 @@ class AppContainer(context: Context) {
             widgetPresence = widgets::presence,
             providerChanges = widgetHost.providerChanges,
         ).start()
-        appScope.launch(Dispatchers.IO) {
-            // Images left behind by a crash between saving one and storing its name.
-            runCatching { iconFiles.sweep(customizations.imageFiles() + layoutRepository.folderIconFiles()) }
-        }
+        // Images left behind by a crash between saving one and storing its name.
+        appScope.launch { backup.sweepUnusedIcons() }
         appScope.launch {
             layoutRepository.deletedFolderFiles.collect { name -> withContext(Dispatchers.IO) { runCatching { iconFiles.delete(name) } } }
         }

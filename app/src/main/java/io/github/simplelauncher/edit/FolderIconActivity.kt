@@ -21,6 +21,7 @@ import io.github.simplelauncher.icons.IconPackInfo
 import io.github.simplelauncher.ui.LauncherTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -35,15 +36,21 @@ class FolderIconActivity : ComponentActivity() {
     private val pickImage = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@registerForActivityResult finish()
         val c = container
+        val id = folderId
         c.appScope.launch {
-            val name = withContext(Dispatchers.IO) {
-                runCatching { contentResolver.openInputStream(uri)?.let(c.iconFiles::import) }.getOrNull()
+            // Saved and stored under the icon-files lock, so the start-up sweep can't delete it in between.
+            val stored = c.iconFilesLock.withLock {
+                val name = withContext(Dispatchers.IO) {
+                    runCatching { contentResolver.openInputStream(uri)?.let(c.iconFiles::import) }.getOrNull()
+                } ?: return@withLock false
+                val replaced = runCatching { c.layoutRepository.setFolderIcon(id, IconOverride.Image(name)) }.getOrElse {
+                    withContext(Dispatchers.IO) { c.iconFiles.delete(name) }
+                    return@withLock false
+                }
+                replaced?.let { withContext(Dispatchers.IO) { c.iconFiles.delete(it) } }
+                true
             }
-            if (name == null) {
-                Toast.makeText(applicationContext, R.string.edit_image_failed, Toast.LENGTH_SHORT).show()
-            } else {
-                setFolderIcon(IconOverride.Image(name))
-            }
+            if (!stored) Toast.makeText(applicationContext, R.string.edit_image_failed, Toast.LENGTH_SHORT).show()
         }
         finish()
     }

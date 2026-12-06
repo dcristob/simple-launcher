@@ -28,6 +28,7 @@ import io.github.simplelauncher.icons.rememberAppIcon
 import io.github.simplelauncher.ui.LauncherTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -43,14 +44,19 @@ class AppEditActivity : ComponentActivity() {
         if (uri == null) return@registerForActivityResult
         val c = container
         c.appScope.launch {
-            val name = withContext(Dispatchers.IO) {
-                runCatching { contentResolver.openInputStream(uri)?.let(c.iconFiles::import) }.getOrNull()
+            // Saved and stored under the icon-files lock, so the start-up sweep can't delete it in between.
+            val stored = c.iconFilesLock.withLock {
+                val name = withContext(Dispatchers.IO) {
+                    runCatching { contentResolver.openInputStream(uri)?.let(c.iconFiles::import) }.getOrNull()
+                } ?: return@withLock false
+                val replaced = runCatching { c.customizations.setIcon(key, IconOverride.Image(name)) }.getOrElse {
+                    withContext(Dispatchers.IO) { c.iconFiles.delete(name) }
+                    return@withLock false
+                }
+                replaced?.let { withContext(Dispatchers.IO) { c.iconFiles.delete(it) } }
+                true
             }
-            if (name == null) {
-                Toast.makeText(applicationContext, R.string.edit_image_failed, Toast.LENGTH_SHORT).show()
-            } else {
-                setIcon(IconOverride.Image(name))
-            }
+            if (!stored) Toast.makeText(applicationContext, R.string.edit_image_failed, Toast.LENGTH_SHORT).show()
         }
     }
 
