@@ -14,7 +14,13 @@ import io.github.simplelauncher.layout.LayoutRepository
 import io.github.simplelauncher.layout.db.LauncherDatabase
 import io.github.simplelauncher.layout.inMemoryDb
 import io.github.simplelauncher.layout.key
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -51,6 +57,7 @@ class HomeViewModelTest {
      * UncaughtExceptionsBeforeTest ("attempt to re-open an already-closed object").
      */
     private val viewModels = androidx.lifecycle.ViewModelStore()
+    private val scopes = mutableListOf<Job>()
 
     private fun track(vm: HomeViewModel): HomeViewModel =
         androidx.lifecycle.ViewModelProvider(
@@ -59,10 +66,14 @@ class HomeViewModelTest {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T = vm as T
             },
-        )["vm${System.identityHashCode(vm)}", HomeViewModel::class.java]
+        )["vm${System.identityHashCode(vm)}", HomeViewModel::class.java].also { scopes += it.viewModelScope.coroutineContext.job }
 
     @After fun tearDown() {
         viewModels.clear()
+        // Clearing only cancels: a Room query already on Room's executor still finishes, then resumes
+        // through Dispatchers.Main. If that lands during resetMain() it throws "Dispatchers.Main is
+        // used concurrently with setting it", and the next test fails in setUp. Wait for it here.
+        runBlocking { withTimeout(10_000) { scopes.joinAll() } }
         db.close()
         Dispatchers.resetMain()
     }
