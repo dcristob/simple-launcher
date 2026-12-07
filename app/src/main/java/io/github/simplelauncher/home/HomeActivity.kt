@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
+import io.github.simplelauncher.launch.openWallpaperPicker
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -396,6 +397,7 @@ class HomeActivity : ComponentActivity() {
                     BackHandler(enabled = openFolder != null) { openFolder = null }
                     BackHandler(enabled = resizingWidget != null) { resizingWidget = null }
                     BackHandler(enabled = pickerOpen) { pickerOpen = false }
+                    BackHandler(enabled = homeMenu != null) { homeMenu = null }
 
                     // Bar icons: by default light over the wallpaper and following the theme over the drawer.
                     val general = appearance.general
@@ -531,7 +533,11 @@ class HomeActivity : ComponentActivity() {
                                     at,
                                     onDismiss = { homeMenu = null },
                                     onWidgets = { pickerOpen = true },
-                                    onWallpaper = {},
+                                    onWallpaper = {
+                                        if (!openWallpaperPicker(this@HomeActivity)) {
+                                            Toast.makeText(this@HomeActivity, R.string.wallpaper_unavailable, Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
                                     onSettings = { dispatcher.run(LauncherAction.OpenSettings) },
                                 )
                             }
