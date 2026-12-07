@@ -530,8 +530,9 @@ class HomeActivity : ComponentActivity() {
                                 HomeMenu(
                                     at,
                                     onDismiss = { homeMenu = null },
-                                    onSettings = { dispatcher.run(LauncherAction.OpenSettings) },
                                     onWidgets = { pickerOpen = true },
+                                    onWallpaper = {},
+                                    onSettings = { dispatcher.run(LauncherAction.OpenSettings) },
                                 )
                             }
                             RemoveTarget(Modifier.align(Alignment.TopCenter))

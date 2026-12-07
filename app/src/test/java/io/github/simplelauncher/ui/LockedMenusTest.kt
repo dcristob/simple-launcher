@@ -22,7 +22,7 @@ class LockedMenusTest {
     private fun homeMenu(locked: Boolean) {
         rule.setContent {
             CompositionLocalProvider(LocalAppearance provides Appearance(general = GeneralSettings(lockLayout = locked))) {
-                HomeMenu(Offset.Zero, onDismiss = {}, onSettings = {}, onWidgets = {})
+                HomeMenu(Offset(100f, 300f), onDismiss = {}, onWidgets = {}, onWallpaper = {}, onSettings = {})
             }
         }
     }
@@ -30,12 +30,15 @@ class LockedMenusTest {
     @Test fun lockedHomeMenuHasNoWidgets() {
         homeMenu(locked = true)
         rule.onNodeWithText("Widgets").assertDoesNotExist()
-        rule.onNodeWithText("Launcher settings").assertExists()
+        rule.onNodeWithText("Wallpaper").assertExists()
+        rule.onNodeWithText("Settings").assertExists()
     }
 
     @Test fun unlockedHomeMenuUnchanged() {
         homeMenu(locked = false)
         rule.onNodeWithText("Widgets").assertExists()
+        rule.onNodeWithText("Wallpaper").assertExists()
+        rule.onNodeWithText("Settings").assertExists()
     }
 
     @Test fun lockedEditingItemsHidden() {

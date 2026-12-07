@@ -11,6 +11,8 @@
     <string name="drop_no_room">No room here</string>
     <string name="widget_tap_to_set_up">Tap to set up</string>
     <string name="menu_widgets">Widgets</string>
+    <string name="menu_wallpaper">Wallpaper</string>
+    <string name="menu_settings">Settings</string>
     <string name="widget_picker_title">Widgets</string>
     <string name="widget_picker_close">Close</string>
     <string name="widget_picker_empty">No widgets available</string>
@@ -62,7 +64,6 @@
     <string name="action_settings">Launcher settings</string>
     <string name="action_launch_app">Open an app…</string>
     <string name="action_open_named_app">Open %1$s</string>
-    <string name="menu_launcher_settings">Launcher settings</string>
     <string name="menu_edit">Edit</string>
     <string name="menu_hide_from_drawer">Hide from drawer</string>
     <string name="app_hidden">Hidden from the drawer</string>
