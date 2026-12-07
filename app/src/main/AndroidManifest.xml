@@ -21,6 +21,10 @@
         <intent>
             <action android:name="com.novalauncher.THEME" />
         </intent>
+        <!-- Wallpaper pickers, to tell whether the home menu's Wallpaper option can open one. -->
+        <intent>
+            <action android:name="android.intent.action.SET_WALLPAPER" />
+        </intent>
     </queries>
 
     <application

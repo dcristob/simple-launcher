@@ -11,7 +11,7 @@ data class MenuPlacement(val topLeft: IntOffset, val above: Boolean, val pointer
 
 /**
  * Centres a [menu] of the given size on the [touch] horizontally, [gap] px above it, kept inside [area].
- * When it doesn't fit above, it opens below. The pointer follows the finger but stays [pointerInset]
+ * When it doesn't fit above, it opens below, never higher than [area]'s top. The pointer follows the finger but stays [pointerInset]
  * px from the card's sides, clear of the rounded corners.
  */
 fun homeMenuPlacement(touch: Offset, menu: IntSize, area: IntRect, gap: Int, pointerInset: Int): MenuPlacement {
@@ -20,7 +20,7 @@ fun homeMenuPlacement(touch: Offset, menu: IntSize, area: IntRect, gap: Int, poi
     val x = (tx - menu.width / 2).coerceAtMost(area.right - menu.width).coerceAtLeast(area.left)
     val aboveY = ty - gap - menu.height
     val above = aboveY >= area.top
-    val y = if (above) aboveY else minOf(ty + gap, area.bottom - menu.height)
+    val y = if (above) aboveY else minOf(maxOf(ty + gap, area.top), area.bottom - menu.height)
     val pointerX = (tx - x).coerceAtMost(menu.width - pointerInset).coerceAtLeast(pointerInset)
     return MenuPlacement(IntOffset(x, y), above, pointerX)
 }

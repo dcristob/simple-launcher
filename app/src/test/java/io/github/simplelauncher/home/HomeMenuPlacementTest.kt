@@ -25,4 +25,7 @@ class HomeMenuPlacementTest {
 
     @Test fun widerThanAreaStartsAtLeft() =
         assertEquals(0, homeMenuPlacement(Offset(500f, 1000f), IntSize(1200, 100), IntRect(0, 0, 1000, 2000), 20, 24).topLeft.x)
+
+    @Test fun pressInsideTopInsetOpensBelowTheInset() =
+        assertEquals(150, homeMenuPlacement(Offset(500f, 10f), IntSize(300, 100), IntRect(0, 150, 1000, 2000), 20, 24).topLeft.y)
 }

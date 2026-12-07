@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -93,8 +94,10 @@ fun HomeMenu(at: Offset, onDismiss: () -> Unit, onWidgets: () -> Unit, onWallpap
         }
         val appear = remember { Animatable(0f) }
         LaunchedEffect(placement != null) { if (placement != null) appear.animateTo(1f, tween(150)) }
+        // IntrinsicSize.Max: as wide as the card, not the screen (the full-width pointer strip would stretch it).
         Column(
             Modifier
+                .width(IntrinsicSize.Max)
                 .offset { placement?.topLeft ?: IntOffset.Zero }
                 .onSizeChanged { size = it }
                 .graphicsLayer {
@@ -113,7 +116,13 @@ fun HomeMenu(at: Offset, onDismiss: () -> Unit, onWidgets: () -> Unit, onWallpap
             val above = placement?.above ?: true
             val pointerX = placement?.pointerX
             if (!above) Pointer(pointerX, up = true)
-            Surface(shape = RoundedCornerShape(CORNER), color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
+            Surface(
+                shape = RoundedCornerShape(CORNER),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = 6.dp,
+                // A tap in the card's padding or between buttons must not reach the dismissing layer behind.
+                modifier = Modifier.pointerInput(Unit) { detectTapGestures { } },
+            ) {
                 Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     LayoutEditItem {
                         MenuButton(painterResource(R.drawable.ic_widgets), stringResource(R.string.menu_widgets)) {
