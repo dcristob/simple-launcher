@@ -41,6 +41,12 @@ Simple Launcher exists because a long-time favourite launcher was sold and start
 
 Requires Android 9 or newer. Every change merged into `main` is built and published as a new release automatically, so to update, install the newer APK over the old one: your layout and settings are kept. To go back to your previous launcher, choose it in *Settings → Apps → Default apps → Home app*.
 
+### Updates with Obtainium
+
+[<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/dcristob/simple-launcher)
+
+[Obtainium](https://github.com/ImranR98/Obtainium) installs Simple Launcher from these releases and tells you when a new one is out. With Obtainium installed, tap the badge above on your phone, or in Obtainium tap **Add app** and paste `https://github.com/dcristob/simple-launcher`. If you already installed the APK by hand, Obtainium picks it up and updates it in place, since both come from the same signed releases.
+
 Coming from Nova Launcher? Make a backup in Nova (*Nova Settings → Backup & restore → Backup*), then in Simple Launcher choose **Launcher settings → Backup → Import Nova backup** (see below).
 
 ## Using it
