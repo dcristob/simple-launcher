@@ -11,7 +11,17 @@ class FolderPanelLayoutTest {
 
     @Test fun clampsToBottom() = assertEquals(800f, panelTop(950f, 200f, 0f, 1000f))
 
-    @Test fun atTopIgnoresAnchor() = assertEquals(40f, panelTop(800f, 200f, 40f, 1000f, atTop = true))
+    @Test fun opensJustAboveTheIcon() =
+        assertEquals(570f, panelTopBesideAnchor(anchorTop = 800f, anchorBottom = 900f, panelHeight = 200f, minTop = 40f, maxBottom = 2000f, margin = 30f))
+
+    @Test fun opensJustBelowAnIconNearTheTop() =
+        assertEquals(230f, panelTopBesideAnchor(anchorTop = 100f, anchorBottom = 200f, panelHeight = 200f, minTop = 40f, maxBottom = 2000f, margin = 30f))
+
+    @Test fun fitsNeitherSideFallsBackToCentered() =
+        assertEquals(300f, panelTopBesideAnchor(anchorTop = 500f, anchorBottom = 600f, panelHeight = 500f, minTop = 40f, maxBottom = 1000f, margin = 30f))
+
+    @Test fun tallerThanScreenBesideAnchorUsesTop() =
+        assertEquals(40f, panelTopBesideAnchor(anchorTop = 500f, anchorBottom = 600f, panelHeight = 1200f, minTop = 40f, maxBottom = 1000f, margin = 30f))
 
     @Test fun tallerThanSpaceUsesTop() = assertEquals(40f, panelTop(500f, 1200f, 40f, 1000f))
 
