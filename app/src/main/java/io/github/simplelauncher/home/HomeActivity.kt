@@ -52,6 +52,7 @@ import io.github.simplelauncher.folder.FolderEditDialog
 import io.github.simplelauncher.folder.FolderPanel
 import io.github.simplelauncher.layout.ItemContent
 import io.github.simplelauncher.apps.AppKey
+import io.github.simplelauncher.apps.isShortcut
 import io.github.simplelauncher.gestures.Gesture
 import io.github.simplelauncher.gestures.HomeTouch
 import io.github.simplelauncher.gestures.LauncherAction
@@ -238,7 +239,7 @@ class HomeActivity : ComponentActivity() {
                             runCatching {
                                 WidgetCatalog.groups(
                                     specs = container.widgets.specs(),
-                                    appLabel = { pkg, user -> appList.firstOrNull { it.key.packageName == pkg && it.key.userSerial == user }?.label },
+                                    appLabel = { pkg, user -> appList.firstOrNull { it.key.packageName == pkg && it.key.userSerial == user && !it.key.isShortcut }?.label },
                                     cell = cell,
                                     columns = homeLayout.columns,
                                     rows = homeLayout.rows,
