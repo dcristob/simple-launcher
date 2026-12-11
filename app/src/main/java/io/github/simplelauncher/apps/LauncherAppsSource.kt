@@ -27,7 +27,7 @@ class LauncherAppsSource(
     private val userManager = context.getSystemService(UserManager::class.java)
 
     override fun loadApps(): List<AppInfo> =
-        loadActivities() + webApps(pins.all(), browsers::isBrowser)
+        loadActivities() + pinnedApps(pins.all(), browsers::isBrowser)
 
     private fun loadActivities(): List<AppInfo> =
         userManager.userProfiles.flatMap { user ->

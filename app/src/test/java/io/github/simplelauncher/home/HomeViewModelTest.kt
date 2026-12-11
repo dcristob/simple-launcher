@@ -92,6 +92,15 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun placedNonBrowserPinOutsideTheDrawerIsShown() = runTest {
+        val pin = shortcutKey("maps", "route", 0)
+        apps.value = apps.value + AppInfo(pin, "Route", inDrawer = false)
+        repo.drop(null, pin, desk(0, 0))
+        val vm = track(HomeViewModel(repo, apps))
+        assertEquals(listOf(pin), vm.items.first { it.isNotEmpty() }.map { it.appKey })
+    }
+
+    @Test
     fun onDrop_removeResultDeletesItem() = runTest {
         repo.drop(null, key("com.x"), desk(0, 0))
         val id = repo.items.first().single().id

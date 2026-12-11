@@ -45,7 +45,7 @@ class AppRepository(
             )
         }.flowOn(ioDispatcher).stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-    /** The apps the drawer shows: everything not hidden. */
+    /** The apps the drawer shows: everything in the drawer and not hidden. */
     val drawerApps: StateFlow<List<AppInfo>> =
-        apps.map { list -> list.filterNot { it.hidden } }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+        apps.map { list -> list.filter { it.inDrawer && !it.hidden } }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 }

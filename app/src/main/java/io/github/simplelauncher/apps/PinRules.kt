@@ -13,9 +13,9 @@ sealed interface PinLookup {
     data class Found(val shortcut: PinnedShortcut) : PinLookup
 }
 
-/** Enabled pins that belong to a browser, shown as web apps. */
-fun webApps(pinned: List<PinnedShortcut>, isBrowser: (String) -> Boolean): List<AppInfo> =
-    pinned.filter { it.enabled && isBrowser(it.key.packageName) }.map { AppInfo(it.key, it.label) }
+/** Every enabled pin; a browser's pins are web apps and show in the drawer, other pins only on home. */
+fun pinnedApps(pinned: List<PinnedShortcut>, isBrowser: (String) -> Boolean): List<AppInfo> =
+    pinned.filter { it.enabled }.map { AppInfo(it.key, it.label, inDrawer = isBrowser(it.key.packageName)) }
 
 /** A disabled pin counts as gone; an unanswerable lookup keeps the entry. */
 fun shortcutPresence(lookup: PinLookup): AppPresence = when (lookup) {

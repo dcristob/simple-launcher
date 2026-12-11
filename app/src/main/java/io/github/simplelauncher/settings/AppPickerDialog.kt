@@ -29,10 +29,10 @@ import io.github.simplelauncher.apps.AppKey
 import io.github.simplelauncher.icons.rememberAppIcon
 import io.github.simplelauncher.ui.appContainer
 
-/** Pick any launchable app, sorted by label. */
+/** Pick any app the drawer could show (hidden ones included), sorted by label. */
 @Composable
 fun AppPickerDialog(apps: List<AppInfo>, onDismiss: () -> Unit, onPick: (AppKey) -> Unit) {
-    val sorted = remember(apps) { apps.sortedBy { it.label.lowercase() } }
+    val sorted = remember(apps) { apps.filter { it.inDrawer }.sortedBy { it.label.lowercase() } }
     val iconCache = appContainer().iconCache
     AlertDialog(
         onDismissRequest = onDismiss,

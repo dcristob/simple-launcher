@@ -22,6 +22,13 @@ data class AppKey(val packageName: String, val className: String, val userSerial
 
 /**
  * A launchable app as the launcher shows it: [label] is the user's name for it if they renamed it,
- * else [systemLabel]. [hidden] apps are left out of the drawer and its search.
+ * else [systemLabel]. [hidden] apps are left out of the drawer and its search. Apps not [inDrawer]
+ * (pinned shortcuts of non-browser apps) only ever show where they are placed on home.
  */
-data class AppInfo(val key: AppKey, val label: String, val systemLabel: String = label, val hidden: Boolean = false)
+data class AppInfo(
+    val key: AppKey,
+    val label: String,
+    val systemLabel: String = label,
+    val hidden: Boolean = false,
+    val inDrawer: Boolean = true,
+)

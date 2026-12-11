@@ -118,7 +118,7 @@ class SettingsActivity : ComponentActivity() {
                     )
                     Screen.DRAWER -> DrawerSettingsScreen(
                         drawer = appearance.drawer,
-                        hiddenCount = apps.count { it.hidden },
+                        hiddenCount = apps.count { it.inDrawer && it.hidden },
                         onChange = { change -> save { container.settings.update { it.copy(drawer = change(it.drawer)) } } },
                         onHiddenApps = { screen = Screen.HIDDEN_APPS },
                         onBack = back,
@@ -158,7 +158,8 @@ class SettingsActivity : ComponentActivity() {
                         )
                     }
                     Screen.HIDDEN_APPS -> HiddenAppsScreen(
-                        apps = apps,
+                        // Only what the drawer could show: a pin that lives on home alone can't be hidden.
+                        apps = apps.filter { it.inDrawer },
                         onSetHidden = { key, hidden -> save { container.customizations.setHidden(key, hidden) } },
                         onBack = back,
                     )

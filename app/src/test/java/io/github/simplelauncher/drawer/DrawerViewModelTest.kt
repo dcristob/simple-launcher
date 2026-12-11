@@ -108,6 +108,18 @@ class DrawerViewModelTest {
     }
 
     @Test
+    fun appsOutsideTheDrawerNeitherSearchedNorInRow() = runTest(dispatcher) {
+        val pin = app("Route").copy(inDrawer = false)
+        val source = MutableStateFlow(listOf(app("Maps"), pin))
+        val launches = MutableStateFlow(listOf(Launch(pin.key, 9, 9), Launch(app("Maps").key, 1, 1)))
+        val vm = DrawerViewModel(source, launches, MutableStateFlow(io.github.simplelauncher.settings.DrawerRow.FREQUENT))
+        vm.onQueryChange("r")
+        advanceUntilIdle()
+        assertEquals(listOf("Maps"), labels(vm.rowApps.value))
+        assertEquals(emptyList<String>(), labels(vm.results.value).filter { it == "Route" })
+    }
+
+    @Test
     fun rowEmptyWhenOff() = runTest(dispatcher) {
         val launches = MutableStateFlow(listOf(Launch(app("Maps").key, 1, 1)))
         val vm = DrawerViewModel(apps, launches, MutableStateFlow(io.github.simplelauncher.settings.DrawerRow.OFF))

@@ -9,10 +9,11 @@ class PinRulesTest {
     private fun pin(pkg: String, id: String, enabled: Boolean = true) =
         PinnedShortcut(shortcutKey(pkg, id, 0), "label $id", enabled)
 
-    @Test fun `webApps keeps enabled browser pins only`() {
+    @Test fun `pinnedApps keeps enabled pins, browser ones in the drawer`() {
         val a = pin("browser", "a")
-        val result = webApps(listOf(a, pin("browser", "b", enabled = false), pin("maps", "c")), isBrowser)
-        assertEquals(listOf(AppInfo(a.key, "label a")), result)
+        val c = pin("maps", "c")
+        val result = pinnedApps(listOf(a, pin("browser", "b", enabled = false), c, pin("maps", "d", enabled = false)), isBrowser)
+        assertEquals(listOf(AppInfo(a.key, "label a"), AppInfo(c.key, "label c", inDrawer = false)), result)
     }
 
     @Test fun `presence follows lookup`() {

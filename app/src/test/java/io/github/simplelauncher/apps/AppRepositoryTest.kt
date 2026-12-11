@@ -109,6 +109,14 @@ class AppRepositoryTest {
     }
 
     @Test
+    fun notInDrawerAppIsInAppsButNotDrawerApps() = runTest {
+        val pin = AppInfo(shortcutKey("maps", "route", 0), "Route", inDrawer = false)
+        val r = repo(FakeAppSource(mutableListOf(app("Alpha"), pin)))
+        r.apps.test { assertTrue(awaitNonEmpty().any { it.key == pin.key }) }
+        r.drawerApps.test { assertEquals(listOf("Alpha"), awaitNonEmpty().map { it.label }) }
+    }
+
+    @Test
     fun customizationChangeDoesNotReload() = runTest {
         val beta = app("Beta")
         val src = FakeAppSource(mutableListOf(app("Alpha"), beta))

@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
-/** The drawer's search over [source], which should be the drawer's apps; hidden apps never show. */
+/** The drawer's search over [source], which should be the drawer's apps; hidden and non-drawer apps never show. */
 class DrawerViewModel(
     source: StateFlow<List<AppInfo>>,
     launches: Flow<List<Launch>> = flowOf(emptyList()),
@@ -28,7 +28,7 @@ class DrawerViewModel(
 ) : ViewModel() {
 
     private val apps: StateFlow<List<AppInfo>> =
-        source.map { list -> list.filterNot { it.hidden } }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        source.map { list -> list.filter { it.inDrawer && !it.hidden } }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** The recent/frequent row: visible apps in [row]'s order (the screen shows as many as fit). */
     val rowApps: StateFlow<List<AppInfo>> = combine(apps, launches, row) { list, history, r ->
