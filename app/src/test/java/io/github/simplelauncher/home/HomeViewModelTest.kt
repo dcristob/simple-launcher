@@ -4,6 +4,8 @@ import io.github.simplelauncher.layout.appKey
 import io.github.simplelauncher.layout.ItemContent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.simplelauncher.apps.AppInfo
+import io.github.simplelauncher.apps.AppKey
+import io.github.simplelauncher.apps.shortcutKey
 import io.github.simplelauncher.drag.DragSource
 import io.github.simplelauncher.drag.DragSubject
 import io.github.simplelauncher.drag.DropResult
@@ -282,5 +284,54 @@ class HomeViewModelTest {
         assertEquals(null, vm.pendingWidgetId.value)
         vm.startWidget(spec(), span2, io.github.simplelauncher.widget.AddTarget.FirstFree(0))
         org.junit.Assert.assertFalse(100 in binder.deleted)
+    }
+
+    private val unpinned = mutableListOf<AppKey>()
+    private fun pinVm() = track(HomeViewModel(repo, apps, unpin = { unpinned += it }, isBrowser = { it == "browser" }))
+    /** `remove` launches on the view model's scope; wait for it (the unpin hops to IO). */
+    private suspend fun HomeViewModel.removeAndWait(id: Long) {
+        remove(id).join()
+    }
+
+    private val mapsPin = shortcutKey("maps", "route", 0)
+
+    @Test
+    fun removingAMapsPinUnpinsIt() = runTest {
+        repo.drop(null, mapsPin, desk(0, 0))
+        pinVm().removeAndWait(repo.items.first().single().id)
+        assertEquals(listOf(mapsPin), unpinned)
+    }
+
+    @Test
+    fun removingABrowserPinDoesNotUnpin() = runTest {
+        repo.drop(null, shortcutKey("browser", "site", 0), desk(0, 0))
+        pinVm().removeAndWait(repo.items.first().single().id)
+        assertEquals(emptyList<AppKey>(), unpinned)
+    }
+
+    @Test
+    fun removingAFolderHoldingAMapsPinUnpinsIt() = runTest {
+        repo.drop(null, key("com.x"), desk(0, 0))
+        repo.drop(null, mapsPin, desk(0, 0), center = true)
+        val folder = repo.items.first().single()
+        pinVm().removeAndWait(folder.id)
+        assertEquals(listOf(mapsPin), unpinned)
+    }
+
+    @Test
+    fun removingOneOfTwoEntriesOfAMapsPinKeepsItPinned() = runTest {
+        repo.drop(null, mapsPin, desk(0, 0))
+        repo.drop(null, mapsPin, desk(1, 0))
+        pinVm().removeAndWait(repo.items.first().first().id)
+        assertEquals(emptyList<AppKey>(), unpinned)
+        assertEquals(1, repo.items.first().size)
+    }
+
+    @Test
+    fun dragToRemoveUnpinsAMapsPin() = runTest {
+        repo.drop(null, mapsPin, desk(0, 0))
+        val id = repo.items.first().single().id
+        pinVm().applyDrop(DragSubject(ItemContent.App(mapsPin), id, DragSource.HOME), DropResult.Remove) {}
+        assertEquals(listOf(mapsPin), unpinned)
     }
 }

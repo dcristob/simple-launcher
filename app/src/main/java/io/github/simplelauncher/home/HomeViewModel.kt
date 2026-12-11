@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.simplelauncher.LauncherApplication
 import io.github.simplelauncher.apps.AppInfo
 import io.github.simplelauncher.apps.AppKey
+import io.github.simplelauncher.apps.orphanedPins
 import io.github.simplelauncher.drag.DragSource
 import io.github.simplelauncher.drag.DragSubject
 import io.github.simplelauncher.drag.DropResult
@@ -31,6 +32,8 @@ import io.github.simplelauncher.widget.PendingWidget
 import io.github.simplelauncher.widget.WidgetAddFlow
 import io.github.simplelauncher.widget.WidgetBinder
 import io.github.simplelauncher.widget.WidgetSpec
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
@@ -45,6 +48,8 @@ class HomeViewModel(
     apps: StateFlow<List<AppInfo>>,
     private val savedState: SavedStateHandle = SavedStateHandle(),
     binder: WidgetBinder = NoWidgets,
+    private val unpin: (AppKey) -> Unit = {},
+    private val isBrowser: (String) -> Boolean = { true },
 ) : ViewModel() {
 
     /** The widget being added; restored after process death (its configuration screen may be open). */
@@ -127,8 +132,14 @@ class HomeViewModel(
         viewModelScope.launch { if (!layout.resizeWidget(id, area)) onRejected() }
     }
 
-    fun remove(id: Long) {
-        viewModelScope.launch { layout.remove(id) }
+    fun remove(id: Long): Job = viewModelScope.launch { removeAndUnpin(id) }
+
+    /** Removes [id]; a non-browser pin left with no layout entry is unpinned (it would linger invisibly). */
+    private suspend fun removeAndUnpin(id: Long) {
+        val removed = layout.remove(id)
+        val placed = removed.filter { layout.containsApp(it) }.toSet()
+        val orphans = withContext(Dispatchers.IO) { orphanedPins(removed, { it in placed }, isBrowser) }
+        withContext(Dispatchers.IO) { orphans.forEach(unpin) }
     }
 
     suspend fun applyDrop(subject: DragSubject, result: DropResult, onRejected: () -> Unit) {
@@ -139,7 +150,7 @@ class HomeViewModel(
         }
         when (result) {
             DropResult.Nothing -> Unit
-            DropResult.Remove -> subject.itemId?.let { layout.remove(it) }
+            DropResult.Remove -> subject.itemId?.let { removeAndUnpin(it) }
             is DropResult.OnCell -> {
                 // Only a cell that visibly holds an icon makes or joins a folder: one holding only a
                 // hidden app (paused work profile) behaves like an empty cell, as the hover ring shows.
@@ -174,7 +185,10 @@ class HomeViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val c = (this[APPLICATION_KEY] as LauncherApplication).container
-                HomeViewModel(c.layoutRepository, c.appRepository.apps, createSavedStateHandle(), c.widgets)
+                HomeViewModel(
+                    c.layoutRepository, c.appRepository.apps, createSavedStateHandle(), c.widgets,
+                    c.pins::unpin, c.browsers::isBrowser,
+                )
             }
         }
     }
