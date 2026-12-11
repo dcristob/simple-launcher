@@ -13,14 +13,23 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 
 /** [AppSource] backed by [LauncherApps], covering every user profile (personal and work). */
-class LauncherAppsSource(private val context: Context) : AppSource {
+class LauncherAppsSource(
+    private val context: Context,
+    private val pins: PinnedShortcuts,
+    private val browsers: Browsers,
+) : AppSource {
 
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
     private val userManager = context.getSystemService(UserManager::class.java)
 
     override fun loadApps(): List<AppInfo> =
+        loadActivities() + webApps(pins.all(), browsers::isBrowser)
+
+    private fun loadActivities(): List<AppInfo> =
         userManager.userProfiles.flatMap { user ->
             val serial = userManager.getSerialNumberForUser(user)
             launcherApps.getActivityList(null, user).map { info ->
@@ -31,28 +40,34 @@ class LauncherAppsSource(private val context: Context) : AppSource {
             }
         }
 
-    override fun changes(): Flow<String?> = callbackFlow {
+    override fun changes(): Flow<String?> = merge(packageChanges(), pins.changes().map<String, String?> { it })
+
+    private fun packageChanges(): Flow<String?> = callbackFlow {
         val callback = object : LauncherApps.Callback() {
-            override fun onPackageAdded(packageName: String, user: UserHandle) { trySend(packageName) }
-            override fun onPackageRemoved(packageName: String, user: UserHandle) { trySend(packageName) }
-            override fun onPackageChanged(packageName: String, user: UserHandle) { trySend(packageName) }
+            override fun onPackageAdded(packageName: String, user: UserHandle) { browsers.invalidate(); trySend(packageName) }
+            override fun onPackageRemoved(packageName: String, user: UserHandle) { browsers.invalidate(); trySend(packageName) }
+            override fun onPackageChanged(packageName: String, user: UserHandle) { browsers.invalidate(); trySend(packageName) }
             override fun onPackagesAvailable(packageNames: Array<String>, user: UserHandle, replacing: Boolean) {
+                browsers.invalidate()
                 packageNames.forEach { trySend(it) }
             }
             override fun onPackagesUnavailable(packageNames: Array<String>, user: UserHandle, replacing: Boolean) {
+                browsers.invalidate()
                 packageNames.forEach { trySend(it) }
             }
             override fun onPackagesSuspended(packageNames: Array<String>, user: UserHandle) {
+                browsers.invalidate()
                 packageNames.forEach { trySend(it) }
             }
             override fun onPackagesUnsuspended(packageNames: Array<String>, user: UserHandle) {
+                browsers.invalidate()
                 packageNames.forEach { trySend(it) }
             }
         }
         launcherApps.registerCallback(callback)
 
         val profileReceiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) { trySend(null) }
+            override fun onReceive(context: Context, intent: Intent) { browsers.invalidate(); trySend(null) }
         }
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE)
@@ -83,6 +98,11 @@ class LauncherAppsSource(private val context: Context) : AppSource {
     }
 
     override fun presence(key: AppKey): AppPresence {
+        if (key.isShortcut) {
+            val lookup = pins.lookup(key)
+            if (lookup is PinLookup.Found && !lookup.shortcut.enabled) pins.unpin(key)
+            return shortcutPresence(lookup)
+        }
         val user = userManager.getUserForSerialNumber(key.userSerial) ?: return AppPresence.Missing
         if (userManager.isQuietModeEnabled(user) || !userManager.isUserUnlocked(user)) return AppPresence.Unknown
         val activities = runCatching { launcherApps.getActivityList(key.packageName, user) }.getOrNull()

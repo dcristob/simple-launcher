@@ -3,6 +3,8 @@ package io.github.simplelauncher
 import android.content.Context
 import android.content.pm.LauncherApps
 import io.github.simplelauncher.apps.AppRepository
+import io.github.simplelauncher.apps.Browsers
+import io.github.simplelauncher.apps.PinnedShortcuts
 import io.github.simplelauncher.apps.CustomIconFiles
 import io.github.simplelauncher.apps.CustomizationCleaner
 import io.github.simplelauncher.drawer.LaunchHistoryRepository
@@ -56,7 +58,9 @@ import io.github.simplelauncher.nova.NovaBackupReader
 class AppContainer(context: Context) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val launcherApps: LauncherApps = context.getSystemService(LauncherApps::class.java)
-    val appSource = LauncherAppsSource(context)
+    val pins = PinnedShortcuts(context, launcherApps)
+    val browsers = Browsers(context)
+    val appSource = LauncherAppsSource(context, pins, browsers)
     val appActions = AppActions(context, launcherApps)
     val database: LauncherDatabase =
         Room.databaseBuilder(context, LauncherDatabase::class.java, "launcher.db")
