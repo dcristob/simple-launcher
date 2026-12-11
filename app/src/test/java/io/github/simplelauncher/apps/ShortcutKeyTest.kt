@@ -24,6 +24,11 @@ class ShortcutKeyTest {
         assertFalse(k.isShortcut); assertNull(k.shortcutId)
     }
 
+    @Test fun `malformed shortcut key has no id instead of crashing`() {
+        val k = AppKey("com.a", SHORTCUT_PREFIX + "50%", 0)
+        assertTrue(k.isShortcut); assertNull(k.shortcutId)
+    }
+
     @Test fun `launch action token round trips a shortcut key`() {
         val k = shortcutKey("com.android.chrome", "a/b#c", 0)
         assertEquals(LauncherAction.LaunchApp(k), ActionCodec.decode(ActionCodec.encode(LauncherAction.LaunchApp(k))))

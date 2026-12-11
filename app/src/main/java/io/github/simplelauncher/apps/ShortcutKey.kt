@@ -15,6 +15,12 @@ fun shortcutKey(packageName: String, id: String, userSerial: Long): AppKey =
 
 val AppKey.isShortcut: Boolean get() = className.startsWith(SHORTCUT_PREFIX)
 
-/** The original shortcut id, or null for an activity key. */
+/** The original shortcut id, or null for an activity key or a malformed (e.g. hand-edited) shortcut key. */
 val AppKey.shortcutId: String?
-    get() = if (isShortcut) URLDecoder.decode(className.removePrefix(SHORTCUT_PREFIX), "UTF-8") else null
+    get() = if (isShortcut) {
+        try {
+            URLDecoder.decode(className.removePrefix(SHORTCUT_PREFIX), "UTF-8")
+        } catch (e: IllegalArgumentException) {
+            null
+        }
+    } else null
