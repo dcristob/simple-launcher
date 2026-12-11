@@ -16,7 +16,9 @@ import io.github.simplelauncher.apps.AppCustomization
 import io.github.simplelauncher.apps.AppKey
 import io.github.simplelauncher.apps.CustomIconFiles
 import io.github.simplelauncher.apps.IconOverride
+import io.github.simplelauncher.apps.PinnedShortcuts
 import io.github.simplelauncher.apps.component
+import io.github.simplelauncher.apps.isShortcut
 import io.github.simplelauncher.apps.userFor
 import io.github.simplelauncher.settings.IconSettings
 import kotlinx.coroutines.CoroutineScope
@@ -184,10 +186,15 @@ class IconCache(
 }
 
 /** System icons through [LauncherApps], badged with the work-profile badge where it applies. */
-class AndroidSystemIcons(private val context: Context, private val launcherApps: LauncherApps) : SystemIcons {
+class AndroidSystemIcons(
+    private val context: Context,
+    private val launcherApps: LauncherApps,
+    private val pins: PinnedShortcuts,
+) : SystemIcons {
     private val userManager = context.getSystemService(UserManager::class.java)
 
     override fun icon(key: AppKey): Drawable? {
+        if (key.isShortcut) return pins.icon(key, context.resources.displayMetrics.densityDpi)
         val user = userManager.userFor(key) ?: return null
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(key.component)
         val info = runCatching { launcherApps.resolveActivity(intent, user) }.getOrNull() ?: return null

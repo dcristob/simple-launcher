@@ -26,7 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import io.github.simplelauncher.R
 import io.github.simplelauncher.apps.AppKey
-import io.github.simplelauncher.launch.AppActions
+import io.github.simplelauncher.launch.AppMenuActions
+import io.github.simplelauncher.apps.isShortcut
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -37,7 +38,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun AppMenu(
     app: AppKey,
-    actions: AppActions,
+    actions: AppMenuActions,
     expanded: Boolean,
     onDismiss: () -> Unit,
     onShortcutLaunched: () -> Unit = {},
@@ -80,17 +81,19 @@ fun AppMenu(
             },
         )
 
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.menu_app_info)) },
-            leadingIcon = { Icon(Icons.Outlined.Info, contentDescription = null) },
-            onClick = {
-                onDismiss()
-                actions.openAppInfo(app)
-            },
-        )
+        if (!app.isShortcut) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.menu_app_info)) },
+                leadingIcon = { Icon(Icons.Outlined.Info, contentDescription = null) },
+                onClick = {
+                    onDismiss()
+                    actions.openAppInfo(app)
+                },
+            )
+        }
         if (details?.canUninstall == true) {
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.menu_uninstall)) },
+                text = { Text(stringResource(if (app.isShortcut) R.string.menu_remove_app else R.string.menu_uninstall)) },
                 leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
                 onClick = {
                     onDismiss()

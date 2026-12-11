@@ -61,7 +61,7 @@ class AppContainer(context: Context) {
     val pins = PinnedShortcuts(context, launcherApps)
     val browsers = Browsers(context)
     val appSource = LauncherAppsSource(context, pins, browsers)
-    val appActions = AppActions(context, launcherApps)
+    val appActions = AppActions(context, launcherApps, pins, browsers)
     val database: LauncherDatabase =
         Room.databaseBuilder(context, LauncherDatabase::class.java, "launcher.db")
             .addMigrations(*ALL_MIGRATIONS)
@@ -114,7 +114,7 @@ class AppContainer(context: Context) {
         settings = settings.appearance.map { it.icons }.stateIn(appScope, SharingStarted.Eagerly, null),
         overrides = customizations.all.stateIn(appScope, SharingStarted.Eagerly, null),
         scope = appScope,
-        system = AndroidSystemIcons(context, launcherApps),
+        system = AndroidSystemIcons(context, launcherApps, pins),
     )
     val systemActions = SystemActions({ LauncherAccessibilityService.instance }, AndroidStatusBarPanels(context))
 

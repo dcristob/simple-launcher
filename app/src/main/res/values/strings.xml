@@ -5,6 +5,7 @@
     <string name="drawer_clear_search">Clear search</string>
     <string name="menu_app_info">App info</string>
     <string name="menu_uninstall">Uninstall</string>
+    <string name="menu_remove_app">Remove app</string>
     <string name="error_app_not_available">This app isn\'t available</string>
     <string name="menu_remove">Remove</string>
     <string name="drag_remove">Remove</string>
