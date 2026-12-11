@@ -2,12 +2,12 @@ package io.github.simplelauncher.apps
 
 import android.content.Context
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.UserHandle
 import android.os.UserManager
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -18,9 +18,14 @@ import kotlinx.coroutines.flow.merge
 /** Shortcuts pinned to this launcher, read through [LauncherApps]. Needs to be the default home app. */
 class PinnedShortcuts(context: Context, private val launcherApps: LauncherApps) {
     private val userManager = context.getSystemService(UserManager::class.java)
+    private val packageManager = context.packageManager
 
-    /** Packages that had a pinned shortcut in the last [all]; lets [changes] notice the last pin going away. */
-    private val pinPackages: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    /**
+     * Packages that had a pinned shortcut in the last [all]; lets [changes] notice the last pin going
+     * away. Replaced whole, never edited, so a reader never sees it half-filled.
+     */
+    @Volatile
+    private var pinPackages: Set<String> = emptySet()
 
     private val manual = MutableSharedFlow<String>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -37,7 +42,7 @@ class PinnedShortcuts(context: Context, private val launcherApps: LauncherApps) 
     /** Every pinned shortcut across usable profiles; empty without host permission. */
     fun all(): List<PinnedShortcut> {
         if (!hasPermission()) {
-            pinPackages.clear()
+            pinPackages = emptySet()
             return emptyList()
         }
         val result = ArrayList<PinnedShortcut>()
@@ -52,14 +57,23 @@ class PinnedShortcuts(context: Context, private val launcherApps: LauncherApps) 
             }
             val serial = userManager.getSerialNumberForUser(user)
             for (info in infos) {
-                val label = (info.shortLabel ?: info.longLabel)?.toString() ?: continue
+                val label = (info.shortLabel ?: info.longLabel)?.toString() ?: appLabel(info.`package`, user)
                 result += PinnedShortcut(shortcutKey(info.`package`, info.id, serial), label, info.isEnabled)
             }
         }
-        pinPackages.clear()
-        result.mapTo(pinPackages) { it.key.packageName }
+        pinPackages = result.mapTo(HashSet()) { it.key.packageName }
         return result
     }
+
+    /** The label of the app that published a pin without one, else its package name. */
+    private fun appLabel(packageName: String, user: UserHandle): String =
+        try {
+            launcherApps.getApplicationInfo(packageName, 0, user).loadLabel(packageManager).toString()
+        } catch (_: PackageManager.NameNotFoundException) {
+            packageName
+        } catch (_: RuntimeException) {
+            packageName
+        }
 
     private fun hasPermission(): Boolean =
         try {
