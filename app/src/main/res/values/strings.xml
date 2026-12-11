@@ -277,4 +277,7 @@
     <string name="backup_nova_done_title">Nova layout imported</string>
     <string name="backup_error_not_nova">This file isn\'t a Nova Launcher backup.</string>
     <string name="backup_file_name">simple-launcher-%1$s.zip</string>
+
+    <string name="pin_add">Add</string>
+    <string name="pin_cancel">Cancel</string>
 </resources>

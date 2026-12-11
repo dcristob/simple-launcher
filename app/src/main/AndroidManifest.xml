@@ -82,6 +82,19 @@
             android:excludeFromRecents="true"
             android:exported="false" />
 
+        <!-- Confirms a shortcut an app asked to pin (the system starts it, so it is exported). -->
+        <activity
+            android:name=".pin.PinShortcutActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.SimpleLauncher.Dialog">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".system.LauncherAccessibilityService"
             android:exported="true"
