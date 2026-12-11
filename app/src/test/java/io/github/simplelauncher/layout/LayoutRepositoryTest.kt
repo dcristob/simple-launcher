@@ -130,6 +130,45 @@ class LayoutRepositoryTest {
         repo.removePackage("a", 10)
         assertEquals(listOf(0L), items().map { it.appKey?.userSerial })
     }
+
+    @Test
+    fun containsApp_seesDesktopDockAndFolderEntries() = runTest {
+        repo.drop(null, key("a"), desk(0, 0))
+        repo.drop(null, key("d"), DropTarget(Container.DOCK, 0, Cell(0, 0)))
+        repo.drop(null, key("f1"), desk(1, 0))
+        repo.drop(null, key("f2"), desk(1, 0), center = true)
+        listOf("a", "d", "f1", "f2").forEach { assertTrue(it, repo.containsApp(key(it))) }
+        assertFalse(repo.containsApp(key("zzz")))
+        assertFalse(repo.containsApp(key("a", user = 10)))
+    }
+
+    @Test
+    fun remove_returnsTheAppKey() = runTest {
+        repo.drop(null, key("a"), desk(0, 0))
+        assertEquals(listOf(key("a")), repo.remove(items().single().id))
+    }
+
+    @Test
+    fun remove_ofAFolderReturnsAllItsEntriesKeys() = runTest {
+        repo.drop(null, key("f1"), desk(0, 0))
+        repo.drop(null, key("f2"), desk(0, 0), center = true)
+        val folder = items().single { it.content is ItemContent.Folder }
+        assertEquals(setOf(key("f1"), key("f2")), repo.remove(folder.id).toSet())
+        assertTrue(items().isEmpty())
+    }
+
+    @Test
+    fun remove_ofAWidgetOrMissingIdReturnsEmpty() = runTest {
+        val id = db.layoutDao().insert(
+            io.github.simplelauncher.layout.db.HomeItemEntity(
+                container = "DESKTOP", page = 0, x = 0, y = 0, spanX = 2, spanY = 2,
+                kind = io.github.simplelauncher.layout.db.HomeItemEntity.KIND_WIDGET, appKey = null,
+                packageName = "w.p", userSerial = 0, appWidgetId = 1, widgetProvider = "w.p/w.p.Clock",
+            ),
+        )
+        assertTrue(repo.remove(id).isEmpty())
+        assertTrue(repo.remove(9999).isEmpty())
+    }
 }
 
 @RunWith(AndroidJUnit4::class)

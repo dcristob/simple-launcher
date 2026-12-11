@@ -226,15 +226,26 @@ class LayoutRepository(private val db: LauncherDatabase, private val configs: Fl
         tidyInTx()
     }
 
-    /** Removes an app or folder from the layout; a folder goes with all its apps. */
-    suspend fun remove(id: Long) = db.withTransaction {
-        val row = dao.allItems().firstOrNull { it.id == id } ?: return@withTransaction
+    /** True if any row (desktop, dock or folder entry) holds [key]. */
+    suspend fun containsApp(key: AppKey): Boolean {
+        val flat = key.flatten()
+        return dao.allItems().any { it.appKey == flat }
+    }
+
+    /** Removes an app or folder from the layout (a folder goes with all its apps); returns the app keys it deleted. */
+    suspend fun remove(id: Long): List<AppKey> = db.withTransaction {
+        val items = dao.allItems()
+        val row = items.firstOrNull { it.id == id } ?: return@withTransaction emptyList()
+        val removed = if (row.kind == HomeItemEntity.KIND_FOLDER) {
+            items.filter { it.container == "FOLDER" && it.folderId == id }
+        } else listOf(row)
         if (row.kind == HomeItemEntity.KIND_FOLDER) {
             dao.deleteFolderEntries(id)
             deleteFolderMeta(id)
         }
         dao.delete(id)
         tidyInTx()
+        removed.mapNotNull { it.appKey?.let(AppKey::unflatten) }
     }
 
     suspend fun removePackage(packageName: String, userSerial: Long) = db.withTransaction {
