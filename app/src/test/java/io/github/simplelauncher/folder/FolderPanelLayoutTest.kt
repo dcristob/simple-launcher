@@ -11,6 +11,8 @@ class FolderPanelLayoutTest {
 
     @Test fun clampsToBottom() = assertEquals(800f, panelTop(950f, 200f, 0f, 1000f))
 
+    @Test fun atTopIgnoresAnchor() = assertEquals(40f, panelTop(800f, 200f, 40f, 1000f, atTop = true))
+
     @Test fun tallerThanSpaceUsesTop() = assertEquals(40f, panelTop(500f, 1200f, 40f, 1000f))
 
     @Test fun dockFolderStaysAboveTheDock() = assertEquals(2400f, panelBottomLimit(anchorTop = 2400f, screenBottom = 2700f, aboveAnchor = true))

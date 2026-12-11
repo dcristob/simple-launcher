@@ -164,8 +164,9 @@ fun FolderPanel(
         val margin = with(density) { EDGE_MARGIN.toPx() }
         val minTop = WindowInsets.safeTop.getTop(density) + with(density) { REMOVE_BAR_HEIGHT.toPx() } + margin
         val screenBottom = with(density) { maxHeight.toPx() } - WindowInsets.navigationBars.getBottom(density) - margin
-        val maxBottom = panelBottomLimit(anchor.top - margin, screenBottom, aboveAnchor = item.container == Container.DOCK)
-        val top = panelTop(anchor.center.y, panelHeight.toFloat(), minTop, maxBottom)
+        val inDock = item.container == Container.DOCK
+        val maxBottom = panelBottomLimit(anchor.top - margin, screenBottom, aboveAnchor = inDock)
+        val top = panelTop(anchor.center.y, panelHeight.toFloat(), minTop, maxBottom, atTop = !inDock)
         val maxPanelHeight = with(density) { (maxBottom - minTop).coerceAtLeast(0f).toDp() }
 
         Column(
