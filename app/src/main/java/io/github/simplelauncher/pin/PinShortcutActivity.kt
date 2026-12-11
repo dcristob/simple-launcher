@@ -78,7 +78,12 @@ class PinShortcutActivity : ComponentActivity() {
         }
     }
 
+    /** Set by the first tap on Add; later taps (before the activity is gone) do nothing. */
+    private var added = false
+
     private fun add(request: LauncherApps.PinItemRequest, info: ShortcutInfo) {
+        if (added) return
+        added = true
         val accepted = runCatching { request.accept() }.getOrDefault(false)
         if (accepted) {
             val c = (application as LauncherApplication).container

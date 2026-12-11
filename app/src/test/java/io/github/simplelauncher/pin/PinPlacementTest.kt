@@ -11,6 +11,8 @@ import io.github.simplelauncher.layout.appKey
 import io.github.simplelauncher.layout.inMemoryDb
 import io.github.simplelauncher.layout.key
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -55,6 +57,12 @@ class PinPlacementTest {
         repo.drop(null, pin, DropTarget(Container.DESKTOP, 0, Cell(0, 0)), center = true)
         assertFalse(placePinned(pin, repo, 0))
         assertTrue(repo.containsApp(pin))
+        assertEquals(1, repo.items.first().size)
+    }
+
+    @Test
+    fun `two placements at once add one icon`() = runTest {
+        listOf(launch { placePinned(pin, repo, 0) }, launch { placePinned(pin, repo, 0) }).joinAll()
         assertEquals(1, repo.items.first().size)
     }
 }

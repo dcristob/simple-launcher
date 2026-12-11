@@ -130,19 +130,30 @@ class LayoutRepository(private val db: LauncherDatabase, private val configs: Fl
     /** Puts [app] in the first free cell: [preferredPage], then later pages, then earlier ones, else a new page. */
     suspend fun addApp(app: AppKey, preferredPage: Int): Boolean {
         val config = config()
+        return db.withTransaction { addAppInTx(app, preferredPage, config) }
+    }
+
+    /** Like [addApp], unless [app] is already anywhere in the layout (checked in the same transaction). True if added. */
+    suspend fun addAppIfAbsent(app: AppKey, preferredPage: Int): Boolean {
+        val config = config()
         return db.withTransaction {
-            val items = currentItems()
-            val pages = currentPageCount()
-            val order = (preferredPage until pages) + (0 until minOf(preferredPage, pages))
-            for (page in order) {
-                val cell = GridLogic.firstFree(items, Container.DESKTOP, page, config) ?: continue
-                insert(app, DropTarget(Container.DESKTOP, page, cell))
-                return@withTransaction true
-            }
-            dao.putMeta(LayoutMetaEntity(pageCount = pages + 1))
-            insert(app, DropTarget(Container.DESKTOP, pages, Cell(0, 0)))
-            true
+            if (containsApp(app)) return@withTransaction false
+            addAppInTx(app, preferredPage, config)
         }
+    }
+
+    private suspend fun addAppInTx(app: AppKey, preferredPage: Int, config: LayoutConfig): Boolean {
+        val items = currentItems()
+        val pages = currentPageCount()
+        val order = (preferredPage until pages) + (0 until minOf(preferredPage, pages))
+        for (page in order) {
+            val cell = GridLogic.firstFree(items, Container.DESKTOP, page, config) ?: continue
+            insert(app, DropTarget(Container.DESKTOP, page, cell))
+            return true
+        }
+        dao.putMeta(LayoutMetaEntity(pageCount = pages + 1))
+        insert(app, DropTarget(Container.DESKTOP, pages, Cell(0, 0)))
+        return true
     }
 
     /**
