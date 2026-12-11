@@ -21,6 +21,7 @@ import io.github.simplelauncher.widget.WidgetProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
@@ -131,6 +132,7 @@ class RoundTripTest {
         src.layout.addApp(pin, 0)
         src.layout.drop(null, key("x"), DropTarget(Container.DESKTOP, 0, Cell(3, 3)))
         src.layout.drop(null, shortcutKey("com.vivaldi.browser", "other id", 0), DropTarget(Container.DESKTOP, 0, Cell(3, 3)), center = true)
+        src.layout.drop(null, pin, DropTarget(Container.DESKTOP, 0, Cell(3, 3)), center = true)
         src.customizations.setLabel(pin, "Pinned")
         val bytes = ByteArrayOutputStream().also { src.manager().export(it) }.toByteArray()
 
@@ -150,7 +152,9 @@ class RoundTripTest {
                 else -> emptyList()
             }
         }
-        assertEquals(true, pin in restored)
+        assertTrue(pin in restored)
+        val folder = dst.layout.items.first().firstNotNullOf { it.content as? ItemContent.Folder }
+        assertTrue(pin in folder.entries.map { it.app })
         assertEquals("Pinned", dst.customizations.all.first().getValue(pin).label)
         src.close()
         dst.close()

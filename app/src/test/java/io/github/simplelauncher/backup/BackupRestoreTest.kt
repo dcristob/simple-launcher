@@ -102,7 +102,7 @@ class BackupRestoreTest {
 
         val gone = plan(b, missing = setOf("com.vivaldi.browser"))
         assertEquals(1, gone.report.skippedApps)
-        assertEquals(1, rows(gone).items.size)
+        assertEquals(listOf("a/a.Main"), rows(gone).items.map { it.appKey?.substringBefore('#') })
     }
 
     @Test fun folderAllMissingDropped() = runTest {

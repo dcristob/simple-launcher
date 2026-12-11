@@ -4,6 +4,7 @@ import io.github.simplelauncher.layout.appKey
 import io.github.simplelauncher.layout.ItemContent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.simplelauncher.apps.FakeAppSource
+import io.github.simplelauncher.apps.shortcutKey
 import io.github.simplelauncher.layout.db.LauncherDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -45,7 +46,7 @@ class LayoutCleanerTest {
 
     @Test
     fun missingPresenceRemovesShortcutHomeRow() = runTest {
-        val pin = io.github.simplelauncher.apps.shortcutKey("com.vivaldi.browser", "a/b#c%", 0)
+        val pin = shortcutKey("com.vivaldi.browser", "a/b#c%", 0)
         repo.addApp(pin, 0)
         repo.addApp(key("com.y"), 0)
         source.presence["com.vivaldi.browser"] = AppPresence.Missing
