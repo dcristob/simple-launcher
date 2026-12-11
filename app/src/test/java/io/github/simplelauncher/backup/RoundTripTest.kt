@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.simplelauncher.apps.AppKey
 import io.github.simplelauncher.apps.IconOverride
+import io.github.simplelauncher.apps.shortcutKey
 import io.github.simplelauncher.gestures.Gesture
 import io.github.simplelauncher.gestures.LauncherAction
 import io.github.simplelauncher.layout.Cell
@@ -120,6 +121,37 @@ class RoundTripTest {
         }
         assertEquals(src.settings.storedValues(), dst.settings.storedValues())
         assertEquals(AppKey("w", "w.Main", 10), (dst.settings.gestures.first()[Gesture.SWIPE_UP] as LauncherAction.LaunchApp).app)
+        src.close()
+        dst.close()
+    }
+
+    @Test fun pinnedShortcutsSurviveRoundTrip() = runTest {
+        val src = BackupFixture(tmp.newFolder("src"))
+        val pin = shortcutKey("com.vivaldi.browser", "a/b#c%", 0)
+        src.layout.addApp(pin, 0)
+        src.layout.drop(null, key("x"), DropTarget(Container.DESKTOP, 0, Cell(3, 3)))
+        src.layout.drop(null, shortcutKey("com.vivaldi.browser", "other id", 0), DropTarget(Container.DESKTOP, 0, Cell(3, 3)), center = true)
+        src.customizations.setLabel(pin, "Pinned")
+        val bytes = ByteArrayOutputStream().also { src.manager().export(it) }.toByteArray()
+
+        val dst = BackupFixture(tmp.newFolder("dst"))
+        val m = dst.manager()
+        val report = m.apply(m.read(ByteArrayInputStream(bytes)))
+        assertEquals(0, report.skippedApps)
+
+        assertEquals(
+            src.layout.items.first().map { normalize(src, it) }.sortedBy { it.toString() },
+            dst.layout.items.first().map { normalize(dst, it) }.sortedBy { it.toString() },
+        )
+        val restored = dst.layout.items.first().flatMap { i ->
+            when (val c = i.content) {
+                is ItemContent.App -> listOf(c.key)
+                is ItemContent.Folder -> c.entries.map { it.app }
+                else -> emptyList()
+            }
+        }
+        assertEquals(true, pin in restored)
+        assertEquals("Pinned", dst.customizations.all.first().getValue(pin).label)
         src.close()
         dst.close()
     }

@@ -2,6 +2,7 @@ package io.github.simplelauncher.backup
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.simplelauncher.apps.AppKey
+import io.github.simplelauncher.apps.shortcutKey
 import io.github.simplelauncher.layout.AppPresence
 import io.github.simplelauncher.layout.Area
 import io.github.simplelauncher.layout.Container
@@ -89,6 +90,19 @@ class BackupRestoreTest {
         assertEquals(listOf(3 to 1), r.items.filter { it.container == "DESKTOP" }.map { it.x to it.y })
         assertEquals(listOf(4), r.items.filter { it.container == "DOCK" }.map { it.x })
         assertEquals(1, p.report.skippedApps)
+    }
+
+    @Test fun missingPinnedShortcutIsSkipped() = runTest {
+        val k = shortcutKey("com.vivaldi.browser", "a/b#c%", 0)
+        val pin = AppRef(k.packageName, k.className, ProfileKind.PERSONAL)
+        val b = backup(listOf(BackupItem.App(Container.DESKTOP, 0, 0, 0, pin), BackupItem.App(Container.DESKTOP, 0, 1, 0, ref("a"))))
+        val present = plan(b)
+        assertEquals(0, present.report.skippedApps)
+        assertEquals(k.flatten(), rows(present).items.first().appKey)
+
+        val gone = plan(b, missing = setOf("com.vivaldi.browser"))
+        assertEquals(1, gone.report.skippedApps)
+        assertEquals(1, rows(gone).items.size)
     }
 
     @Test fun folderAllMissingDropped() = runTest {

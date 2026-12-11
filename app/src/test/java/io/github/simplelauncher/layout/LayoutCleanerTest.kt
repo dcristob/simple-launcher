@@ -44,6 +44,17 @@ class LayoutCleanerTest {
     }
 
     @Test
+    fun missingPresenceRemovesShortcutHomeRow() = runTest {
+        val pin = io.github.simplelauncher.apps.shortcutKey("com.vivaldi.browser", "a/b#c%", 0)
+        repo.addApp(pin, 0)
+        repo.addApp(key("com.y"), 0)
+        source.presence["com.vivaldi.browser"] = AppPresence.Missing
+        startCleaner(backgroundScope)
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf("com.y"), repo.items.first { it.size == 1 }.map { it.appKey?.packageName })
+    }
+
+    @Test
     fun changeEventDoesNotRemoveItems() = runTest {
         repo.addApp(key("com.x"), 0)
         startCleaner(backgroundScope)
