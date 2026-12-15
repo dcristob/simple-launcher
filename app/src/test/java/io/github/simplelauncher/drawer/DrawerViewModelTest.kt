@@ -2,6 +2,15 @@ package io.github.simplelauncher.drawer
 
 import io.github.simplelauncher.apps.AppInfo
 import io.github.simplelauncher.apps.app
+import io.github.simplelauncher.search.ContactHit
+import io.github.simplelauncher.search.ContactsSource
+import io.github.simplelauncher.search.EnterAction
+import io.github.simplelauncher.search.SearchEngine
+import io.github.simplelauncher.search.SearchEngines
+import io.github.simplelauncher.settings.SearchSettings
+import kotlinx.coroutines.delay
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,15 +67,15 @@ class DrawerViewModelTest {
         val vm = DrawerViewModel(apps)
         vm.onQueryChange("  ")
         advanceUntilIdle()
-        assertNull(vm.topResult())
+        assertNull(vm.enter())
     }
 
     @Test
     fun topResultNullWhenNoMatches() = runTest(dispatcher) {
-        val vm = DrawerViewModel(apps)
+        val vm = DrawerViewModel(apps, search = MutableStateFlow(SearchSettings(engines = emptyList())))
         vm.onQueryChange("zzz")
         advanceUntilIdle()
-        assertNull(vm.topResult())
+        assertNull(vm.enter())
     }
 
     @Test
@@ -74,7 +83,7 @@ class DrawerViewModelTest {
         val vm = DrawerViewModel(apps)
         vm.onQueryChange("map")
         advanceUntilIdle()
-        assertEquals("Maps", vm.topResult()?.label)
+        assertEquals("Maps", (vm.enter() as EnterAction.Launch).app.label)
     }
 
     @Test
@@ -90,11 +99,14 @@ class DrawerViewModelTest {
 
     @Test
     fun hiddenAppNotSearchable() = runTest(dispatcher) {
-        val vm = DrawerViewModel(MutableStateFlow(listOf(app("Maps"), app("Camera").copy(hidden = true))))
+        val vm = DrawerViewModel(
+            MutableStateFlow(listOf(app("Maps"), app("Camera").copy(hidden = true))),
+            search = MutableStateFlow(SearchSettings(engines = emptyList())),
+        )
         vm.onQueryChange("cam")
         advanceUntilIdle()
         assertEquals(emptyList<String>(), labels(vm.results.value))
-        assertNull(vm.topResult())
+        assertNull(vm.enter())
     }
 
     @Test
@@ -125,5 +137,102 @@ class DrawerViewModelTest {
         val vm = DrawerViewModel(apps, launches, MutableStateFlow(io.github.simplelauncher.settings.DrawerRow.OFF))
         advanceUntilIdle()
         assertEquals(emptyList<String>(), labels(vm.rowApps.value))
+    }
+
+    private class FakeContacts(
+        var permitted: Boolean = true,
+        val delays: Map<String, Long> = emptyMap(),
+    ) : ContactsSource {
+        override fun permitted() = permitted
+        override suspend fun search(query: String, limit: Int): List<ContactHit> {
+            delay(delays[query] ?: 0)
+            return listOf(ContactHit("lookup:$query", "C-$query", null, null))
+        }
+    }
+
+    private val g = SearchEngines.GOOGLE
+    private val d = SearchEngines.DUCKDUCKGO
+    private val openable = mutableSetOf(g.name, d.name)
+
+    private fun searchVm(
+        settings: SearchSettings = SearchSettings(contacts = true, engines = listOf(g, d)),
+        contacts: ContactsSource? = null,
+    ) = DrawerViewModel(
+        apps,
+        search = MutableStateFlow(settings),
+        canOpen = { it.name in openable },
+        contacts = contacts,
+    )
+
+    @Test
+    fun engineRowsEmptyForBlankQuery() = runTest(dispatcher) {
+        val vm = searchVm()
+        advanceUntilIdle()
+        assertEquals(emptyList<SearchEngine>(), vm.engineRows.value)
+    }
+
+    @Test
+    fun engineRowsSkipUnopenable() = runTest(dispatcher) {
+        openable.remove(g.name)
+        val vm = searchVm()
+        vm.onQueryChange("x")
+        advanceUntilIdle()
+        assertEquals(listOf(d), vm.engineRows.value)
+    }
+
+    @Test
+    fun uninstalledEngineDropsAfterAppsChange() = runTest(dispatcher) {
+        val vm = searchVm()
+        vm.onQueryChange("zzz")
+        advanceUntilIdle()
+        assertEquals(listOf(g, d), vm.engineRows.value)
+        assertEquals(EnterAction.Search(g), vm.enter())
+        openable.remove(g.name)
+        apps.value = apps.value + app("Other")
+        advanceUntilIdle()
+        assertEquals(listOf(d), vm.engineRows.value)
+        assertEquals(EnterAction.Search(d), vm.enter())
+    }
+
+    @Test
+    fun contactsOnlyWhenEnabledAndPermitted() = runTest(dispatcher) {
+        val off = searchVm(SearchSettings(contacts = false), FakeContacts())
+        off.onQueryChange("an")
+        advanceUntilIdle()
+        assertEquals(emptyList<ContactHit>(), off.contactHits.value)
+
+        val denied = searchVm(contacts = FakeContacts(permitted = false))
+        denied.onQueryChange("an")
+        advanceUntilIdle()
+        assertEquals(emptyList<ContactHit>(), denied.contactHits.value)
+
+        val on = searchVm(contacts = FakeContacts())
+        on.onQueryChange("an")
+        advanceUntilIdle()
+        assertEquals(listOf("C-an"), on.contactHits.value.map { it.name })
+    }
+
+    @Test
+    fun staleContactsNeverWin() = runTest(dispatcher) {
+        val vm = searchVm(contacts = FakeContacts(delays = mapOf("a" to 500L)))
+        vm.onQueryChange("a")
+        testScheduler.advanceTimeBy(200)
+        testScheduler.runCurrent()
+        vm.onQueryChange("an")
+        advanceUntilIdle()
+        assertEquals(listOf("C-an"), vm.contactHits.value.map { it.name })
+    }
+
+    @Test
+    fun expandResetsOnQueryChange() = runTest(dispatcher) {
+        val vm = searchVm()
+        vm.onQueryChange("a")
+        advanceUntilIdle()
+        assertFalse(vm.appsExpanded.value)
+        vm.expandApps()
+        assertTrue(vm.appsExpanded.value)
+        vm.onQueryChange("ab")
+        advanceUntilIdle()
+        assertFalse(vm.appsExpanded.value)
     }
 }

@@ -1,5 +1,6 @@
 package io.github.simplelauncher.drawer
 
+import io.github.simplelauncher.search.EnterAction
 import androidx.compose.foundation.background
 import io.github.simplelauncher.ui.safeTop
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -168,9 +169,14 @@ fun DrawerScreen(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(
                 onSearch = {
-                    viewModel.topResult()?.let { top ->
-                        container.appActions.launch(top.key, null)
-                        closeOnLaunch()
+                    when (val action = viewModel.enter()) {
+                        is EnterAction.Launch -> {
+                            container.appActions.launch(action.app.key, null)
+                            closeOnLaunch()
+                        }
+                        is EnterAction.Search ->
+                            if (container.engineLauncher.open(action.engine, viewModel.query.value)) closeOnLaunch()
+                        null -> Unit
                     }
                 },
             ),

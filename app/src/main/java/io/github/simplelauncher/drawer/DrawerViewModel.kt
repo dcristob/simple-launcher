@@ -9,6 +9,16 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.simplelauncher.LauncherApplication
 import io.github.simplelauncher.apps.AppInfo
 import io.github.simplelauncher.search.AppSearch
+import io.github.simplelauncher.search.ContactHit
+import io.github.simplelauncher.search.ContactsSource
+import io.github.simplelauncher.search.EnterAction
+import io.github.simplelauncher.search.SearchEngine
+import io.github.simplelauncher.search.enterAction
+import io.github.simplelauncher.settings.SearchSettings
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -20,11 +30,15 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 /** The drawer's search over [source], which should be the drawer's apps; hidden and non-drawer apps never show. */
 class DrawerViewModel(
     source: StateFlow<List<AppInfo>>,
     launches: Flow<List<Launch>> = flowOf(emptyList()),
     row: Flow<DrawerRow> = flowOf(DrawerRow.OFF),
+    search: Flow<SearchSettings> = flowOf(SearchSettings()),
+    private val canOpen: (SearchEngine) -> Boolean = { true },
+    private val contacts: ContactsSource? = null,
 ) : ViewModel() {
 
     private val apps: StateFlow<List<AppInfo>> =
@@ -43,18 +57,48 @@ class DrawerViewModel(
         combine(apps, _query) { a, q -> AppSearch.search(a, q) }
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    private val searchSettings: StateFlow<SearchSettings> =
+        search.stateIn(viewModelScope, SharingStarted.Eagerly, SearchSettings())
+
+    private fun openableEngines(q: String, settings: SearchSettings): List<SearchEngine> =
+        if (q.isBlank()) emptyList() else settings.engines.filter(canOpen)
+
+    /** Engines to offer for the query: none when blank, else the openable ones in order. */
+    val engineRows: StateFlow<List<SearchEngine>> =
+        combine(apps, _query, searchSettings) { _, q, s -> openableEngines(q, s) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Contact matches: only when enabled, permitted and the query is not blank; newer queries cancel older ones. */
+    val contactHits: StateFlow<List<ContactHit>> =
+        combine(_query, searchSettings) { q, s -> q to s.contacts }
+            .debounce { (q, _) -> if (q.isBlank()) 0L else 150L }
+            .mapLatest { (q, on) ->
+                val source = contacts
+                if (!on || source == null || q.isBlank() || !source.permitted()) emptyList() else source.search(q.trim())
+            }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _appsExpanded = MutableStateFlow(false)
+    val appsExpanded: StateFlow<Boolean> = _appsExpanded.asStateFlow()
+
+    fun expandApps() {
+        _appsExpanded.value = true
+    }
+
     fun onQueryChange(q: String) {
         _query.value = q
+        _appsExpanded.value = false
     }
 
     fun clearQuery() {
         _query.value = ""
+        _appsExpanded.value = false
     }
 
-    /** The app Enter should launch: the best match for a non-blank query, or null. */
-    fun topResult(): AppInfo? {
-        if (_query.value.isBlank()) return null
-        return AppSearch.search(apps.value, _query.value).firstOrNull()
+    /** What Enter does now: launch the best app, else search the first engine, else nothing. */
+    fun enter(): EnterAction? {
+        val q = _query.value
+        return enterAction(q, AppSearch.search(apps.value, q), openableEngines(q, searchSettings.value))
     }
 
     companion object {
@@ -65,6 +109,9 @@ class DrawerViewModel(
                     app.container.appRepository.drawerApps,
                     app.container.launchHistory.launches,
                     app.container.appearance.map { it.drawer.row },
+                    app.container.settings.search,
+                    app.container.engineLauncher::canOpen,
+                    app.container.contacts,
                 )
             }
         }
