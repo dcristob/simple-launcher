@@ -5,6 +5,8 @@ import android.content.pm.LauncherApps
 import io.github.simplelauncher.apps.AppRepository
 import io.github.simplelauncher.apps.Browsers
 import io.github.simplelauncher.search.AndroidEngineLauncher
+import io.github.simplelauncher.search.AndroidContacts
+import io.github.simplelauncher.search.ContactsSource
 import io.github.simplelauncher.apps.PinnedShortcuts
 import io.github.simplelauncher.apps.CustomIconFiles
 import io.github.simplelauncher.apps.CustomizationCleaner
@@ -63,6 +65,7 @@ class AppContainer(context: Context) {
     val pins = PinnedShortcuts(context, launcherApps)
     val browsers = Browsers(context)
     val engineLauncher = AndroidEngineLauncher(context)
+    val contacts: ContactsSource = AndroidContacts(context)
     val appSource = LauncherAppsSource(context, pins, browsers)
     val appActions = AppActions(context, launcherApps, pins, browsers)
     val database: LauncherDatabase =
