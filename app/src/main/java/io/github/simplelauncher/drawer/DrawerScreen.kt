@@ -1,6 +1,7 @@
 package io.github.simplelauncher.drawer
 
 import io.github.simplelauncher.search.EnterAction
+import io.github.simplelauncher.search.shownAppCount
 import androidx.compose.foundation.background
 import io.github.simplelauncher.ui.safeTop
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -63,6 +64,7 @@ import io.github.simplelauncher.apps.AppKey
 /** Pull-down distance (dp) past the top of the list that closes the drawer. */
 private const val CLOSE_PULL_DP = 96
 /** Downward fling velocity (px/s) at the top of the list that closes the drawer. */
+private const val LIST_CAP = 6
 private const val CLOSE_FLING_VELOCITY = 2000f
 
 @Composable
@@ -125,6 +127,9 @@ fun DrawerScreen(
     }
 
     val style = LocalAppearance.current.drawer
+    val engineRows by viewModel.engineRows.collectAsStateWithLifecycle()
+    val contactHits by viewModel.contactHits.collectAsStateWithLifecycle()
+    val appsExpanded by viewModel.appsExpanded.collectAsStateWithLifecycle()
     val rowApps by viewModel.rowApps.collectAsStateWithLifecycle()
     val background = (style.color?.let { Color(it or 0xFF000000) } ?: MaterialTheme.colorScheme.surface)
         .copy(alpha = style.opacity / 100f)
@@ -215,7 +220,26 @@ fun DrawerScreen(
                     }
                 }
             }
-            items(results, key = { it.key.flatten() }) { app -> launchItem(app, list, Modifier) }
+            val searching = query.isNotBlank()
+            val cap = if (list) LIST_CAP else 2 * style.columns
+            val followers = engineRows.isNotEmpty() || contactHits.isNotEmpty()
+            val shown = if (searching) shownAppCount(results.size, cap, appsExpanded, followers) else results.size
+            items(results.take(shown), key = { it.key.flatten() }) { app -> launchItem(app, list, Modifier) }
+            if (searching) {
+                if (shown < results.size) {
+                    item(key = "search-show-all", span = { GridItemSpan(maxLineSpan) }) {
+                        ShowAllAppsRow(results.size, onClick = viewModel::expandApps)
+                    }
+                }
+                items(contactHits, key = { "contact-" + it.lookupUri }, span = { GridItemSpan(maxLineSpan) }) { hit ->
+                    ContactRow(hit, onLaunched = closeOnLaunch)
+                }
+                items(engineRows, key = { "engine-" + it.name + it.template + it.packageName }, span = { GridItemSpan(maxLineSpan) }) { engine ->
+                    EngineRow(engine, query.trim(), onClick = {
+                        if (container.engineLauncher.open(engine, query)) closeOnLaunch()
+                    })
+                }
+            }
         }
         if (style.search == SearchPosition.BOTTOM) searchField(Modifier.navigationBarsPadding())
     }
