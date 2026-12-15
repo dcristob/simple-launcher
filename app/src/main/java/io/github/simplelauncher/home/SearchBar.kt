@@ -86,7 +86,7 @@ fun SearchBar(
                 )
             }
             // Accessibility: the pointer handler above is invisible to TalkBack and switch access.
-            .semantics {
+            .semantics(mergeDescendants = true) {
                 role = Role.Button
                 if (enabled) {
                     onClick { tap(); true }

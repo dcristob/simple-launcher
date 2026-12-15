@@ -92,4 +92,15 @@ class SearchBarTest {
         bar.performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(1, taps)
     }
+
+    @Test fun barIsLabelledAndMicStaysSeparatelyClickable() {
+        show(SearchBarPosition.BELOW_DOCK)
+        val bar = rule.onNodeWithTag(SEARCH_BAR_TAG)
+        bar.assert(androidx.compose.ui.test.hasText("Search"))
+        bar.assert(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick))
+        // Merged tree: the mic is its own node with its own click action, not folded into the bar.
+        rule.onNodeWithTag(SEARCH_MIC_TAG)
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick))
+        rule.onNodeWithTag(SEARCH_MIC_TAG).assertIsDisplayed()
+    }
 }
