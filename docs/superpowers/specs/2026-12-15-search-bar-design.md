@@ -146,7 +146,7 @@ every page.
 A new **Search** screen in settings:
 - Search bar: Off / Below dock / Above dock.
 - Show contacts in search (with the permission flow above).
-- Engines: an ordered list with drag handles to reorder, tap to edit, swipe or menu to delete,
+- Engines: an ordered list; tap to edit, a menu per engine with Move up, Move down and Delete,
   "Add engine" (built-ins first, then "Custom link…" and "Search in app…"), and "Reset to defaults".
 - Editor: name, kind, template (LINK) and app. Saving is refused when the template lacks `%s`, uses
   a refused scheme, or the app doesn't resolve.
