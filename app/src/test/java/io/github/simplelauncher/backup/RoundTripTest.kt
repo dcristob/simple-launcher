@@ -15,7 +15,12 @@ import io.github.simplelauncher.layout.ItemContent
 import io.github.simplelauncher.layout.Span
 import io.github.simplelauncher.layout.SwipeAction
 import io.github.simplelauncher.layout.key
+import io.github.simplelauncher.search.EngineKind
+import io.github.simplelauncher.search.SearchEngine
+import io.github.simplelauncher.search.SearchEngines
 import io.github.simplelauncher.settings.IconShape
+import io.github.simplelauncher.settings.SearchBarPosition
+import io.github.simplelauncher.settings.SearchSettings
 import io.github.simplelauncher.widget.NewWidget
 import io.github.simplelauncher.widget.WidgetProvider
 import kotlinx.coroutines.flow.first
@@ -156,6 +161,28 @@ class RoundTripTest {
         val folder = dst.layout.items.first().firstNotNullOf { it.content as? ItemContent.Folder }
         assertTrue(pin in folder.entries.map { it.app })
         assertEquals("Pinned", dst.customizations.all.first().getValue(pin).label)
+        src.close()
+        dst.close()
+    }
+
+    @Test fun searchSettingsSurviveExportImport() = runTest {
+        val src = BackupFixture(tmp.newFolder("src"))
+        val wanted = SearchSettings(
+            bar = SearchBarPosition.ABOVE_DOCK,
+            contacts = true,
+            engines = listOf(
+                SearchEngines.DUCKDUCKGO,
+                SearchEngine("YouTube", EngineKind.APP_SEARCH, packageName = "com.google.android.youtube"),
+            ),
+        )
+        assertTrue(src.settings.updateSearch { wanted })
+        val bytes = ByteArrayOutputStream().also { src.manager().export(it) }.toByteArray()
+
+        val dst = BackupFixture(tmp.newFolder("dst"))
+        val m = dst.manager()
+        m.apply(m.read(ByteArrayInputStream(bytes)))
+
+        assertEquals(wanted, dst.settings.search.first())
         src.close()
         dst.close()
     }
