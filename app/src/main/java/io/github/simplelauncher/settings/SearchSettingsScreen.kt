@@ -55,9 +55,8 @@ fun SearchSettingsScreen(
     val engines = search.engines
     val contactsOn = search.contacts && contactsPermitted
 
-    fun saveEngines(list: List<SearchEngine>?) {
-        if (list != null) onChange { it.copy(engines = list) }
-    }
+    // The op runs on the stored value, not the composed one, so quick successive edits both apply.
+    fun edit(op: (List<SearchEngine>) -> List<SearchEngine>?) = onChange(engineEdit(op))
 
     SettingsScaffold(stringResource(R.string.settings_search), onBack) {
         item {
@@ -118,9 +117,9 @@ fun SearchSettingsScreen(
                 canMoveUp = i > 0,
                 canMoveDown = i < engines.lastIndex,
                 onEdit = { editing = i to engines[i] },
-                onMoveUp = { saveEngines(EngineListOps.moveUp(engines, i)) },
-                onMoveDown = { saveEngines(EngineListOps.moveDown(engines, i)) },
-                onDelete = { saveEngines(EngineListOps.remove(engines, i)) },
+                onMoveUp = { edit { EngineListOps.moveUp(it, i) } },
+                onMoveDown = { edit { EngineListOps.moveDown(it, i) } },
+                onDelete = { edit { EngineListOps.remove(it, i) } },
             )
         }
         item {
@@ -138,7 +137,7 @@ fun SearchSettingsScreen(
                             enabled = builtIn !in engines,
                             onClick = {
                                 addMenu = false
-                                saveEngines(EngineListOps.upsert(engines, null, builtIn))
+                                edit { EngineListOps.upsert(it, null, builtIn) }
                             },
                         )
                     }
@@ -163,7 +162,7 @@ fun SearchSettingsScreen(
             SettingRow(
                 stringResource(R.string.search_engines_reset),
                 null,
-                onClick = { saveEngines(SearchEngines.DEFAULTS) },
+                onClick = { edit { SearchEngines.DEFAULTS } },
             )
         }
     }
@@ -176,7 +175,7 @@ fun SearchSettingsScreen(
             onSave = { e ->
                 editing = null
                 // Null (invalid or full) never reaches the store.
-                saveEngines(EngineListOps.upsert(engines, index, e))
+                edit { EngineListOps.upsert(it, index, e) }
             },
             onDismiss = { editing = null },
         )
@@ -232,3 +231,7 @@ private fun EngineRow(
         }
     }
 }
+
+/** A settings change applying [op] to the engine list; a null result leaves the settings as they are. */
+fun engineEdit(op: (List<SearchEngine>) -> List<SearchEngine>?): (SearchSettings) -> SearchSettings =
+    { s -> op(s.engines)?.let { s.copy(engines = it) } ?: s }
