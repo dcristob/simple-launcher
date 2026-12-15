@@ -63,5 +63,5 @@ object SearchEngines {
     fun expand(template: String, query: String): String = template.split("%s").joinToString(encode(query))
 
     /** Percent-encodes [query] for a URL, with spaces as `%20`. */
-    fun encode(query: String): String = URLEncoder.encode(query, Charsets.UTF_8).replace("+", "%20")
+    fun encode(query: String): String = URLEncoder.encode(query, "UTF-8").replace("+", "%20")
 }
