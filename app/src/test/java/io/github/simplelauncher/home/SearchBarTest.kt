@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -28,13 +32,14 @@ class SearchBarTest {
     @get:Rule val rule = createComposeRule()
 
     private var taps = 0
+    private var longs = 0
 
     private fun show(position: SearchBarPosition, mic: Boolean = true) {
         rule.setContent {
             Column(Modifier.fillMaxWidth()) {
                 HomeBottom(
                     position = position,
-                    searchBar = { SearchBar(micAvailable = mic, onTap = { taps++ }, onMic = {}, onLongPress = {}) },
+                    searchBar = { SearchBar(micAvailable = mic, onTap = { taps++ }, onMic = {}, onLongPress = { longs++ }) },
                     dock = { Box(Modifier.fillMaxWidth().height(88.dp).testTag(DOCK_TAG)) },
                 )
             }
@@ -74,6 +79,17 @@ class SearchBarTest {
     @Test fun tapCallsOnTap() {
         show(SearchBarPosition.BELOW_DOCK)
         rule.onNodeWithTag(SEARCH_BAR_TAG).performClick()
+        assertEquals(1, taps)
+    }
+
+    @Test fun exposesClickAndLongClickSemantics() {
+        show(SearchBarPosition.BELOW_DOCK)
+        val bar = rule.onNodeWithTag(SEARCH_BAR_TAG)
+        bar.assert(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick))
+        bar.assert(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
+        bar.performSemanticsAction(SemanticsActions.OnLongClick)
+        assertEquals(1, longs)
+        bar.performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(1, taps)
     }
 }

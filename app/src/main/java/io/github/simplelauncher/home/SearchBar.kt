@@ -28,6 +28,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -55,16 +61,37 @@ fun SearchBar(
     val tap by rememberUpdatedState(onTap)
     val longPress by rememberUpdatedState(onLongPress)
     var origin by remember { mutableStateOf(Offset.Zero) }
+    var size by remember { mutableStateOf(Offset.Zero) }
+    var pressed by remember { mutableStateOf(false) }
+    val surface = MaterialTheme.colorScheme.surface
     Row(
         modifier
             .fillMaxWidth()
             .padding(horizontal = LocalAppearance.current.dock.paddingDp.dp, vertical = 4.dp)
             .height(SEARCH_BAR_HEIGHT)
             .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
-            .onGloballyPositioned { origin = it.positionInWindow() }
+            .background(if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f).compositeOver(surface.copy(alpha = 0.85f)) else surface.copy(alpha = 0.85f))
+            .onGloballyPositioned {
+                origin = it.positionInWindow()
+                size = Offset(it.size.width.toFloat(), it.size.height.toFloat())
+            }
             .pointerInput(enabled) {
-                if (enabled) detectTapGestures(onTap = { tap() }, onLongPress = { longPress(origin + it) })
+                if (enabled) detectTapGestures(
+                    onPress = {
+                        pressed = true
+                        try { tryAwaitRelease() } finally { pressed = false }
+                    },
+                    onTap = { tap() },
+                    onLongPress = { longPress(origin + it) },
+                )
+            }
+            // Accessibility: the pointer handler above is invisible to TalkBack and switch access.
+            .semantics {
+                role = Role.Button
+                if (enabled) {
+                    onClick { tap(); true }
+                    onLongClick { longPress(origin + size / 2f); true }
+                }
             }
             .testTag(SEARCH_BAR_TAG),
         verticalAlignment = Alignment.CenterVertically,
