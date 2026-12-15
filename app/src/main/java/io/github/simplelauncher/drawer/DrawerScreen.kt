@@ -41,7 +41,9 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -54,7 +56,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -80,6 +84,9 @@ fun DrawerScreen(
     val container = (LocalContext.current.applicationContext as LauncherApplication).container
     val query by viewModel.query.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
+    // The field's own value, so a query set from outside (voice) lands with the cursor at the end.
+    var fieldValue by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
+    if (fieldValue.text != query) fieldValue = TextFieldValue(query, TextRange(query.length))
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val gridState = rememberLazyGridState()
@@ -155,8 +162,11 @@ fun DrawerScreen(
     }
     val searchField: @Composable (Modifier) -> Unit = { fieldModifier ->
         TextField(
-            value = query,
-            onValueChange = viewModel::onQueryChange,
+            value = fieldValue,
+            onValueChange = {
+                fieldValue = it
+                viewModel.onQueryChange(it.text)
+            },
             placeholder = { Text(stringResource(R.string.drawer_search_hint)) },
             leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
             trailingIcon = {
@@ -181,7 +191,7 @@ fun DrawerScreen(
                             closeOnLaunch()
                         }
                         is EnterAction.Search ->
-                            if (container.engineLauncher.open(action.engine, viewModel.query.value)) closeOnLaunch()
+                            if (container.engineLauncher.open(action.engine, viewModel.query.value.trim())) closeOnLaunch()
                         null -> Unit
                     }
                 },
@@ -237,7 +247,7 @@ fun DrawerScreen(
                 }
                 itemsIndexed(engineRows, key = { i, e -> "engine-$i-" + e.name + e.template + e.packageName }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { _, engine ->
                     EngineRow(engine, query.trim(), onClick = {
-                        if (container.engineLauncher.open(engine, query)) closeOnLaunch()
+                        if (container.engineLauncher.open(engine, query.trim())) closeOnLaunch()
                     })
                 }
             }

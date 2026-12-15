@@ -462,7 +462,7 @@ class HomeActivity : ComponentActivity() {
                                         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                                     try {
                                         speech.launch(intent)
-                                    } catch (_: ActivityNotFoundException) {
+                                    } catch (_: Exception) {
                                         Toast.makeText(this@HomeActivity, R.string.search_voice_missing, Toast.LENGTH_SHORT).show()
                                     }
                                 },
