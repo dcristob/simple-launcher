@@ -3,6 +3,9 @@
     <string name="home_swipe_hint">Swipe up for apps</string>
     <string name="drawer_search_hint">Search apps</string>
     <string name="drawer_clear_search">Clear search</string>
+    <string name="search_bar_hint">Search</string>
+    <string name="search_voice">Voice search</string>
+    <string name="search_voice_missing">No voice typing app found</string>
     <string name="menu_app_info">App info</string>
     <string name="menu_uninstall">Uninstall</string>
     <string name="menu_remove_app">Remove app</string>

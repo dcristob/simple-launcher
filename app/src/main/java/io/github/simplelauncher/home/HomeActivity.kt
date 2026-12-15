@@ -3,6 +3,9 @@ package io.github.simplelauncher.home
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
+import android.speech.RecognizerIntent
+import android.content.ActivityNotFoundException
+import io.github.simplelauncher.settings.SearchBarPosition
 import android.widget.Toast
 import io.github.simplelauncher.launch.openWallpaperPicker
 import androidx.activity.ComponentActivity
@@ -79,6 +82,7 @@ import io.github.simplelauncher.widget.LocalWidgetViews
 import io.github.simplelauncher.widget.WidgetJanitor
 import io.github.simplelauncher.widget.WidgetViewCache
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import io.github.simplelauncher.layout.GridLogic
 import io.github.simplelauncher.layout.HomeItem
 import kotlinx.coroutines.flow.first
@@ -108,6 +112,14 @@ class HomeActivity : ComponentActivity() {
     private val homeViewModel: HomeViewModel by viewModels { HomeViewModel.Factory }
 
     private val container get() = (application as LauncherApplication).container
+
+    /** Whether a speech recogniser exists; looked up on every resume, as one can be installed or removed. */
+    private var micAvailable by mutableStateOf(false)
+
+    override fun onResume() {
+        super.onResume()
+        micAvailable = packageManager.resolveActivity(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0) != null
+    }
 
     override fun onStart() {
         super.onStart()
@@ -303,6 +315,14 @@ class HomeActivity : ComponentActivity() {
                         drawerFocusSearch = focusSearch
                         drawerState = DrawerState.OPEN
                     }
+                    val searchSettings by container.search.collectAsStateWithLifecycle()
+                    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                        val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+                        if (result.resultCode == RESULT_OK && !text.isNullOrBlank()) {
+                            drawerViewModel.onQueryChange(text)
+                            openDrawer(true)
+                        }
+                    }
                     val dispatcher = remember {
                         ActionDispatcher(
                             container.systemActions,
@@ -434,6 +454,22 @@ class HomeActivity : ComponentActivity() {
                                 onHomeTouch = onHomeTouch,
                                 gesturesEnabled = drawerState == DrawerState.CLOSED && openFolder == null && !dialogOpen && !pickerOpen &&
                                     resizingWidget == null,
+                                searchBar = searchSettings.bar,
+                                micAvailable = micAvailable,
+                                onSearchTap = { openDrawer(true) },
+                                onSearchMic = {
+                                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                    try {
+                                        speech.launch(intent)
+                                    } catch (_: ActivityNotFoundException) {
+                                        Toast.makeText(this@HomeActivity, R.string.search_voice_missing, Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                onSearchLongPress = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    homeMenu = it
+                                },
                                 onWidgetSetUp = ::setUpWidget,
                                 onWidgetLongPress = { if (!appearance.general.lockLayout) resizingWidget = it.id },
                                 widgetFrame = resizingWidget?.let { id ->

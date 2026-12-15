@@ -35,6 +35,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.simplelauncher.R
+import io.github.simplelauncher.settings.SearchBarPosition
+import androidx.compose.ui.platform.testTag
 import io.github.simplelauncher.drag.LocalDragController
 import io.github.simplelauncher.layout.Container
 import io.github.simplelauncher.layout.HomeItem
@@ -45,6 +47,7 @@ import io.github.simplelauncher.ui.appContainer
 import io.github.simplelauncher.ui.homeGestures
 import kotlinx.coroutines.delay
 
+const val DOCK_TAG = "dock"
 private const val EDGE_POLL_MS = 100L
 private val EDGE_ZONE = 32.dp
 private const val KEEP_PAGES_COMPOSED = 16
@@ -68,6 +71,11 @@ fun HomeScreen(
     onWidgetLongPress: (HomeItem) -> Unit = {},
     widgetTouchEnabled: Boolean = true,
     widgetFrame: io.github.simplelauncher.widget.WidgetFrameState? = null,
+    searchBar: SearchBarPosition = SearchBarPosition.OFF,
+    micAvailable: Boolean = false,
+    onSearchTap: () -> Unit = {},
+    onSearchMic: () -> Unit = {},
+    onSearchLongPress: (Offset) -> Unit = {},
 ) {
     val drag = LocalDragController.current
     val items by viewModel.items.collectAsStateWithLifecycle()
@@ -137,13 +145,28 @@ fun HomeScreen(
                 )
             }
             PageIndicator(pageCount = pagerState.pageCount, current = pagerState.currentPage)
-            Dock(
-                items = items.filter { it.container == Container.DOCK },
-                labels = labels,
-                style = LocalAppearance.current.dock,
-                onRemove = viewModel::remove,
-                onOpenFolder = onOpenFolder,
-                onEditFolder = onEditFolder,
+            HomeBottom(
+                position = searchBar,
+                searchBar = {
+                    SearchBar(
+                        micAvailable = micAvailable,
+                        onTap = onSearchTap,
+                        onMic = onSearchMic,
+                        onLongPress = onSearchLongPress,
+                        enabled = !drag.isDragging,
+                    )
+                },
+                dock = {
+                    Dock(
+                        items = items.filter { it.container == Container.DOCK },
+                        labels = labels,
+                        style = LocalAppearance.current.dock,
+                        onRemove = viewModel::remove,
+                        onOpenFolder = onOpenFolder,
+                        onEditFolder = onEditFolder,
+                        modifier = Modifier.testTag(DOCK_TAG),
+                    )
+                },
             )
         }
         }
@@ -161,4 +184,16 @@ fun HomeScreen(
         }
 
     }
+}
+
+/** The dock and, when on, the search bar above or below it. [SearchBarPosition.OFF] composes only the dock. */
+@Composable
+fun HomeBottom(
+    position: SearchBarPosition,
+    searchBar: @Composable () -> Unit,
+    dock: @Composable () -> Unit,
+) {
+    if (position == SearchBarPosition.ABOVE_DOCK) searchBar()
+    dock()
+    if (position == SearchBarPosition.BELOW_DOCK) searchBar()
 }
