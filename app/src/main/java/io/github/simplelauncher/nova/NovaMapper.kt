@@ -26,6 +26,10 @@ data class NovaSummary(
     val otherItems: Int,
     /** Nova 9's automatic drawer category folders. */
     val drawerFolders: Int,
+    /** Search providers (Bing, ...) Simple Launcher doesn't have. */
+    val skippedSearchProviders: Int = 0,
+    /** Nova had contacts in search on; we never switch that on for you. */
+    val searchContactsNotImported: Boolean = false,
 )
 
 /** A Nova backup as our [Backup] (layout plus the settings Nova provides) and what was skipped. */
@@ -134,6 +138,9 @@ object NovaMapper {
         (prefs["dock_grid_cols"] as? Int)?.let { settings["dock.slots"] = SettingValue.Int(it) }
         (prefs["drawer_app_grid_cols"] as? Int)?.let { settings["drawer.columns"] = SettingValue.Int(it) }
 
+        val search = NovaSearch.map(prefs)
+        settings.putAll(search.settings)
+
         var gestures = 0
         for ((key, value) in prefs) {
             // Bindings are strings; other `gesture_*` prefs are Nova flags, not gestures.
@@ -161,7 +168,7 @@ object NovaMapper {
             customizations = emptyList(),
             settings = settings,
         )
-        return NovaImport(backup, NovaSummary(gestures, shortcuts, skippedGestures, otherItems, tables.drawerFolders))
+        return NovaImport(backup, NovaSummary(gestures, shortcuts, skippedGestures, otherItems, tables.drawerFolders, search.skippedProviders, search.contactsWasOn))
     }
 
     private data class Place(val container: Container, val page: Int, val x: Int, val y: Int)

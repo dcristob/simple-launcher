@@ -129,6 +129,8 @@ private fun novaSkips(n: NovaSummary?): List<String> = if (n == null) {
         n.skippedGestures.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_nova_skipped_gestures, it, it) },
         n.otherItems.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_nova_other_items, it, it) },
         stringResource(R.string.backup_nova_drawer_folders).takeIf { n.drawerFolders > 0 },
+        n.skippedSearchProviders.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.backup_nova_search_providers, it, it) },
+        stringResource(R.string.backup_nova_search_contacts).takeIf { n.searchContactsNotImported },
     )
 }
 

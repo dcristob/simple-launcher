@@ -1,5 +1,6 @@
 package io.github.simplelauncher.nova
 
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.simplelauncher.backup.AppRef
 import io.github.simplelauncher.backup.BackupItem
 import io.github.simplelauncher.backup.BackupJson
@@ -11,8 +12,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 import kotlin.random.Random
 
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35])
 class NovaMapperTest {
 
     private fun app(id: Long, container: Long, screen: Int, x: Double, y: Double, pkg: String, rank: Int = 0, profileId: Long? = -1) =
@@ -234,5 +239,16 @@ class NovaMapperTest {
 
     @Test fun drawerFoldersPassedThrough() {
         assertEquals(7, map(emptyList(), drawerFolders = 7).summary.drawerFolders)
+    }
+
+    @Test fun searchKeysAndSummary() {
+        val r = map(
+            emptyList(),
+            mapOf("searchbar_placement" to "DOCK_BELOW_ICONS", "drawer_search_providers" to """[["GOOGLE"],["BING"]]""", "branch_search_contacts" to true),
+        )
+        assertEquals(SettingValue.Str("BELOW_DOCK"), r.backup.settings["search.bar"])
+        assertEquals(SettingValue.Int(1), r.backup.settings["search.engines.count"])
+        assertEquals(1, r.summary.skippedSearchProviders)
+        assertTrue(r.summary.searchContactsNotImported)
     }
 }
