@@ -184,6 +184,38 @@
     <string name="save_failed">Couldn\'t save the change</string>
 
     <!-- Backup -->
+    <string name="settings_search">Search</string>
+    <string name="settings_search_summary">Home search bar, contacts, engines</string>
+    <string name="settings_search_bar">Search bar</string>
+    <string name="settings_search_bar_off">Off</string>
+    <string name="settings_search_bar_below">Below dock</string>
+    <string name="settings_search_bar_above">Above dock</string>
+    <string name="settings_search_contacts">Show contacts in search</string>
+    <string name="search_contacts_needs_permission">Needs permission to read contacts. Tap to allow.</string>
+    <string name="search_contacts_denied">Contacts permission was denied. You can allow it in the app settings.</string>
+    <string name="search_contacts_app_info">App info</string>
+    <string name="search_engines_header">Search engines</string>
+    <string name="search_engine_unavailable">Unavailable</string>
+    <string name="search_engine_menu">Engine options</string>
+    <string name="search_engine_move_up">Move up</string>
+    <string name="search_engine_move_down">Move down</string>
+    <string name="search_engine_delete">Delete</string>
+    <string name="search_engine_add">Add engine</string>
+    <string name="search_engine_add_custom">Custom link…</string>
+    <string name="search_engine_add_app">Search in app…</string>
+    <string name="search_engines_reset">Reset to defaults</string>
+    <string name="search_engine_edit_title">Search engine</string>
+    <string name="search_engine_name">Name</string>
+    <string name="search_engine_template" formatted="false">Link (use %s for the search)</string>
+    <string name="search_engine_opened_by">Opened by</string>
+    <string name="search_engine_system_default">System default</string>
+    <string name="search_engine_app">App</string>
+    <string name="search_engine_error_name">The name must be 1 to 40 characters.</string>
+    <string name="search_engine_error_missing_query" formatted="false">The link must contain %s where the search goes.</string>
+    <string name="search_engine_error_too_long">The link is too long.</string>
+    <string name="search_engine_error_scheme">The link must start with http, https, market or geo.</string>
+    <string name="search_engine_error_package">Choose an app.</string>
+    <string name="search_engine_cannot_open">Nothing on this device can open this engine.</string>
     <string name="settings_backup">Backup</string>
     <string name="settings_backup_summary">Export, import, restore</string>
     <string name="backup_export">Export backup</string>

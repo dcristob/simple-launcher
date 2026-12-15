@@ -1,6 +1,13 @@
 package io.github.simplelauncher.settings
 
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import android.os.Bundle
 import io.github.simplelauncher.R
 import android.provider.DocumentsContract
@@ -59,6 +66,7 @@ class SettingsActivity : ComponentActivity() {
                                 SettingsSection.FOLDERS -> Screen.FOLDERS
                                 SettingsSection.GENERAL -> Screen.GENERAL
                                 SettingsSection.DRAWER -> Screen.DRAWER
+                                SettingsSection.SEARCH -> Screen.SEARCH
                                 SettingsSection.ICONS -> Screen.ICONS
                                 SettingsSection.LABELS -> Screen.LABELS
                                 SettingsSection.GESTURES -> Screen.GESTURES
@@ -123,6 +131,37 @@ class SettingsActivity : ComponentActivity() {
                         onHiddenApps = { screen = Screen.HIDDEN_APPS },
                         onBack = back,
                     )
+                    Screen.SEARCH -> {
+                        val search by container.settings.search.collectAsStateWithLifecycle(SearchSettings())
+                        var permitted by remember { mutableStateOf(container.contacts.permitted()) }
+                        var denied by rememberSaveable { mutableStateOf(false) }
+                        // The permission can change in the system settings while we are away.
+                        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { permitted = container.contacts.permitted() }
+                        val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                            permitted = container.contacts.permitted()
+                            denied = !granted
+                            if (granted) save { container.settings.updateSearch { it.copy(contacts = true) } }
+                        }
+                        val labels = remember(apps) { apps.associate { it.key.packageName to it.label } }
+                        SearchSettingsScreen(
+                            search = search,
+                            appLabels = labels,
+                            launcher = container.engineLauncher,
+                            contactsPermitted = permitted,
+                            contactsDenied = denied,
+                            onChange = { change -> save { container.settings.updateSearch(change) } },
+                            onRequestContacts = {
+                                denied = false
+                                request.launch(Manifest.permission.READ_CONTACTS)
+                            },
+                            onAppInfo = {
+                                startActivity(
+                                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
+                                )
+                            },
+                            onBack = back,
+                        )
+                    }
                     Screen.FOLDERS -> FolderSettingsScreen(
                         folders = appearance.folders,
                         onChange = { change -> save { container.settings.update { it.copy(folders = change(it.folders)) } } },
@@ -169,7 +208,7 @@ class SettingsActivity : ComponentActivity() {
     }
 
     private enum class Screen {
-        MAIN, HOME, DOCK, DRAWER, FOLDERS, GESTURES, ICONS, LABELS, GENERAL, BACKUP, HIDDEN_APPS;
+        MAIN, HOME, DOCK, DRAWER, SEARCH, FOLDERS, GESTURES, ICONS, LABELS, GENERAL, BACKUP, HIDDEN_APPS;
 
         val parent: Screen get() = if (this == HIDDEN_APPS) DRAWER else MAIN
     }
