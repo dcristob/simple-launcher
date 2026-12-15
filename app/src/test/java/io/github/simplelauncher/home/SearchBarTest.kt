@@ -33,13 +33,14 @@ class SearchBarTest {
 
     private var taps = 0
     private var longs = 0
+    private var mics = 0
 
     private fun show(position: SearchBarPosition, mic: Boolean = true) {
         rule.setContent {
             Column(Modifier.fillMaxWidth()) {
                 HomeBottom(
                     position = position,
-                    searchBar = { SearchBar(micAvailable = mic, onTap = { taps++ }, onMic = {}, onLongPress = { longs++ }) },
+                    searchBar = { SearchBar(micAvailable = mic, onTap = { taps++ }, onMic = { mics++ }, onLongPress = { longs++ }) },
                     dock = { Box(Modifier.fillMaxWidth().height(88.dp).testTag(DOCK_TAG)) },
                 )
             }
@@ -102,5 +103,16 @@ class SearchBarTest {
         rule.onNodeWithTag(SEARCH_MIC_TAG)
             .assert(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick))
         rule.onNodeWithTag(SEARCH_MIC_TAG).assertIsDisplayed()
+    }
+
+    @Test fun micIsADistinctNodeFromTheBar() {
+        show(SearchBarPosition.BELOW_DOCK)
+        val mic = rule.onNodeWithTag(SEARCH_MIC_TAG)
+        val bar = rule.onNodeWithTag(SEARCH_BAR_TAG)
+        mic.assert(!androidx.compose.ui.test.hasText("Search"))
+        bar.assert(!androidx.compose.ui.test.hasContentDescription("Voice search"))
+        mic.performClick()
+        assertEquals(1, mics)
+        assertEquals(0, taps)
     }
 }
