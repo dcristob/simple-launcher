@@ -15,7 +15,12 @@ import io.github.simplelauncher.search.EnterAction
 import io.github.simplelauncher.search.SearchEngine
 import io.github.simplelauncher.search.enterAction
 import io.github.simplelauncher.settings.SearchSettings
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.mapLatest
@@ -39,6 +44,8 @@ class DrawerViewModel(
     search: Flow<SearchSettings> = flowOf(SearchSettings()),
     private val canOpen: (SearchEngine) -> Boolean = { true },
     private val contacts: ContactsSource? = null,
+    /** Where the engine availability checks run: they ask PackageManager, so not the main thread. */
+    private val checkContext: CoroutineContext = Dispatchers.Default,
 ) : ViewModel() {
 
     private val apps: StateFlow<List<AppInfo>> =
@@ -60,12 +67,13 @@ class DrawerViewModel(
     private val searchSettings: StateFlow<SearchSettings> =
         search.stateIn(viewModelScope, SharingStarted.Eagerly, SearchSettings())
 
-    private fun openableEngines(q: String, settings: SearchSettings): List<SearchEngine> =
-        if (q.isBlank()) emptyList() else settings.engines.filter(canOpen)
+    /** The openable engines in order; worked out when the apps or the engine list change, not per keystroke. */
+    private val openable: Flow<List<SearchEngine>> =
+        combine(apps, searchSettings) { _, s -> s.engines.filter(canOpen) }.flowOn(checkContext)
 
     /** Engines to offer for the query: none when blank, else the openable ones in order. */
     val engineRows: StateFlow<List<SearchEngine>> =
-        combine(apps, _query, searchSettings) { _, q, s -> openableEngines(q, s) }
+        combine(openable, _query.map { it.isBlank() }.distinctUntilChanged()) { list, blank -> if (blank) emptyList() else list }
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Contact matches: only when enabled, permitted and the query is not blank; newer queries cancel older ones. */
@@ -76,6 +84,7 @@ class DrawerViewModel(
                 val source = contacts
                 if (!on || source == null || q.isBlank() || !source.permitted()) emptyList() else source.search(q.trim())
             }
+            .catch { emit(emptyList()) }
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _appsExpanded = MutableStateFlow(false)
@@ -98,7 +107,9 @@ class DrawerViewModel(
     /** What Enter does now: launch the best app, else search the first engine, else nothing. */
     fun enter(): EnterAction? {
         val q = _query.value
-        return enterAction(q, AppSearch.search(apps.value, q), openableEngines(q, searchSettings.value))
+        // Live check: an engine uninstalled while the drawer is open must not take Enter.
+        val engines = if (q.isBlank()) emptyList() else searchSettings.value.engines.filter(canOpen)
+        return enterAction(q, AppSearch.search(apps.value, q), engines)
     }
 
     companion object {

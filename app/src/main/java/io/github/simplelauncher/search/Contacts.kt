@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.Contacts
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -56,7 +57,10 @@ class AndroidContacts(private val context: Context) : ContactsSource {
                     }
                 }
                 hits
-            } catch (_: SecurityException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Permission revoked mid-query, or a provider that failed: no contacts, never a crash.
                 emptyList()
             }
         }

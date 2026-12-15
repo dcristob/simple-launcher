@@ -162,6 +162,7 @@ class DrawerViewModelTest {
         search = MutableStateFlow(settings),
         canOpen = { it.name in openable },
         contacts = contacts,
+        checkContext = dispatcher,
     )
 
     @Test
@@ -192,6 +193,37 @@ class DrawerViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf(d), vm.engineRows.value)
         assertEquals(EnterAction.Search(d), vm.enter())
+    }
+
+    @Test
+    fun engineAvailabilityNotCheckedPerKeystroke() = runTest(dispatcher) {
+        var checks = 0
+        val vm = DrawerViewModel(
+            apps,
+            search = MutableStateFlow(SearchSettings(engines = listOf(g, d))),
+            canOpen = { checks++; true },
+            checkContext = dispatcher,
+        )
+        advanceUntilIdle()
+        val before = checks
+        for (q in listOf("a", "ab", "abc", "abcd")) {
+            vm.onQueryChange(q)
+            advanceUntilIdle()
+        }
+        assertEquals(listOf(g, d), vm.engineRows.value)
+        assertEquals(before, checks)
+    }
+
+    @Test
+    fun failingContactsGiveNoHitsAndNoCrash() = runTest(dispatcher) {
+        val boom = object : ContactsSource {
+            override fun permitted() = true
+            override suspend fun search(query: String, limit: Int): List<ContactHit> = throw IllegalStateException("provider")
+        }
+        val vm = searchVm(contacts = boom)
+        vm.onQueryChange("an")
+        advanceUntilIdle()
+        assertEquals(emptyList<ContactHit>(), vm.contactHits.value)
     }
 
     @Test
