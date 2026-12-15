@@ -124,7 +124,12 @@ class BackupManager(
             throw BackupException(BackupError.READ_FAILED, e)
         }
         val current = BackupExport.toBackup(snapshot, values, profiles(), { iconFiles.file(it) != null }, now(), appVersion)
-        val merged = nova.backup.copy(customizations = current.customizations, settings = current.settings + nova.backup.settings)
+        // Nova decides the search bar, and its engine list replaces ours whole: a default value is stored as no
+        // key, so a surviving current key would otherwise sit under Nova's engine at the same index.
+        val kept = current.settings.filterKeys { key ->
+            key != "search.bar" && !(nova.backup.settings.containsKey("search.engines.count") && key.startsWith("search.engine"))
+        }
+        val merged = nova.backup.copy(customizations = current.customizations, settings = kept + nova.backup.settings)
         // Through the codec, so a Nova backup meets every check and limit our own backups do.
         val backup = BackupJson.decode(BackupJson.encode(merged))
         val images = imagesOf(backup).associateWith { name ->

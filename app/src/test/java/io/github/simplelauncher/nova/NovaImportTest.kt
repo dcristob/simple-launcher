@@ -131,6 +131,39 @@ class NovaImportTest {
         assertTrue(novaDir().list().isNullOrEmpty())
     }
 
+    @Test fun novaSearchReplacesCurrentEnginesAndBar() = runTest {
+        val youtube = io.github.simplelauncher.search.SearchEngine(
+            "YouTube", io.github.simplelauncher.search.EngineKind.APP_SEARCH, packageName = "com.google.android.youtube",
+        )
+        f.settings.updateSearch {
+            it.copy(
+                bar = io.github.simplelauncher.settings.SearchBarPosition.ABOVE_DOCK,
+                engines = listOf(io.github.simplelauncher.search.SearchEngines.GOOGLE, youtube, io.github.simplelauncher.search.SearchEngines.PLAY_STORE),
+            )
+        }
+        val bytes = NovaFixture.backup(
+            fixtureDir,
+            listOf(NovaFixture.app(1, -100, 0, 0.0, 0.0, "$app.a")),
+            prefs = mapOf(
+                "desktop_grid_cols" to 6, "desktop_grid_rows" to 6, "dock_grid_cols" to 5, "workspace_screen_count" to 1,
+                "searchbar_placement" to "DOCK_ABOVE_ICONS",
+                "drawer_search_providers" to """[["GOOGLE"],["DDG"],["PLAY"]]""",
+            ),
+        )
+        val m = f.manager()
+        m.apply(m.readNova(ByteArrayInputStream(bytes)))
+        val s = f.settings.search.first()
+        assertEquals(
+            listOf(
+                io.github.simplelauncher.search.SearchEngines.GOOGLE,
+                io.github.simplelauncher.search.SearchEngines.DUCKDUCKGO,
+                io.github.simplelauncher.search.SearchEngines.PLAY_STORE,
+            ),
+            s.engines,
+        )
+        assertEquals(io.github.simplelauncher.settings.SearchBarPosition.OFF, s.bar)
+    }
+
     @Test fun keepsCustomizationsAndOtherSettings() = runTest {
         f.customizations.setLabel(key("$app.a"), "Mail")
         val image = f.image(0xFF00FF00.toInt())
