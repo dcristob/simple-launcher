@@ -24,6 +24,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -72,23 +74,26 @@ fun EngineRow(engine: SearchEngine, query: String, onClick: () -> Unit, modifier
             }
         }
     }
-    Row(
-        modifier.testTag(ENGINE_ROW_TAG).clickable(onClick = onClick).then(RowShape),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            Image(icon.asImageBitmap(), contentDescription = null, modifier = Modifier.size(28.dp))
-        } else {
-            // material-icons-core has no "public" globe; the search glass stands in.
-            Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(28.dp))
+    // The drawer has no Surface behind it, so content colour must be set here (as app labels do).
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        Row(
+            modifier.testTag(ENGINE_ROW_TAG).clickable(onClick = onClick).then(RowShape),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Image(icon.asImageBitmap(), contentDescription = null, modifier = Modifier.size(28.dp))
+            } else {
+                // material-icons-core has no "public" globe; the search glass stands in.
+                Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(28.dp))
+            }
+            Text(
+                stringResource(R.string.search_engine_row, engine.name, query),
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 16.dp),
+            )
         }
-        Text(
-            stringResource(R.string.search_engine_row, engine.name, query),
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 16.dp),
-        )
     }
 }
 
@@ -106,32 +111,38 @@ fun ContactRow(hit: ContactHit, onLaunched: () -> Unit, modifier: Modifier = Mod
             }
         }
     }
-    Row(
-        modifier.testTag(CONTACT_ROW_TAG).clickable { if (startGuarded(context, hit.name, contactViewIntent(hit))) onLaunched() }
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val image = photo
-        if (image != null) {
-            Image(image.asImageBitmap(), contentDescription = null, modifier = Modifier.size(36.dp).clip(CircleShape))
-        } else {
-            Box(
-                Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(hit.name.take(1).uppercase(), style = MaterialTheme.typography.titleMedium)
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        Row(
+            modifier.testTag(CONTACT_ROW_TAG).clickable { if (startGuarded(context, hit.name, contactViewIntent(hit))) onLaunched() }
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val image = photo
+            if (image != null) {
+                Image(image.asImageBitmap(), contentDescription = null, modifier = Modifier.size(36.dp).clip(CircleShape))
+            } else {
+                Box(
+                    Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        hit.name.take(1).uppercase(),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
             }
-        }
-        Text(
-            hit.name,
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(start = 16.dp),
-        )
-        hit.number?.let { number ->
-            IconButton(onClick = { if (startGuarded(context, hit.name, dialIntent(number))) onLaunched() }) {
-                Icon(Icons.Outlined.Call, contentDescription = stringResource(R.string.search_call_contact, hit.name))
+            Text(
+                hit.name,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(start = 16.dp),
+            )
+            hit.number?.let { number ->
+                IconButton(onClick = { if (startGuarded(context, hit.name, dialIntent(number))) onLaunched() }) {
+                    Icon(Icons.Outlined.Call, contentDescription = stringResource(R.string.search_call_contact, hit.name))
+                }
             }
         }
     }
