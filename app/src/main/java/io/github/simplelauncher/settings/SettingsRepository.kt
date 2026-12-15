@@ -42,6 +42,9 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     /** Icon and label settings; unreadable values give the defaults. */
     val appearance: Flow<Appearance> = prefs.map(AppearanceCodec::read).distinctUntilChanged()
 
+    /** Search bar and engine settings; unreadable values give the defaults. */
+    val search: Flow<SearchSettings> = prefs.map(SearchCodec::read).distinctUntilChanged()
+
     /**
      * The settings as actually stored: nothing is emitted for a failed read (it is retried), never
      * the defaults in its place. The layout reads its grid from here, because fitting items to a
@@ -71,6 +74,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
      */
     suspend fun update(change: (Appearance) -> Appearance): Boolean =
         write { prefs -> AppearanceCodec.write(prefs, change(AppearanceCodec.read(prefs))) }
+
+    /** Like [update], for the search settings. */
+    suspend fun updateSearch(change: (SearchSettings) -> SearchSettings): Boolean =
+        write { prefs -> SearchCodec.write(prefs, change(SearchCodec.read(prefs))) }
 
     private suspend fun write(change: (MutablePreferences) -> Unit): Boolean = try {
         store.edit(change)

@@ -28,6 +28,18 @@ class SettingsCodecTest {
         }
     }
 
+    @Test fun canonicalKeepsSearchKeys() {
+        val out = SettingsCodec.canonical(
+            mapOf(
+                "search.bar" to "BELOW_DOCK", "search.contacts" to true, "search.engines.count" to 1,
+                "search.engine.0.name" to "DDG", "search.engine.0.kind" to "LINK", "search.engine.0.template" to "https://duckduckgo.com/?q=%s",
+            ),
+        )
+        assertEquals("BELOW_DOCK", out["search.bar"]); assertEquals(true, out["search.contacts"]); assertEquals(1, out["search.engines.count"])
+    }
+
+    @Test fun canonicalSearchWrongTypeIsDamaged() = damaged(mapOf("search.engines.count" to "three"))
+
     @Test fun canonicalDropsUnknownAndClamps() {
         val out = SettingsCodec.canonical(
             mapOf("foo" to 1, "grid.columns" to 20, "gesture.DOUBLE_TAP" to "NONE", "gesture.SWIPE_UP" to "OPEN_DRAWER", "gesture.NOPE" to "NONE", "general.lockLayout" to true),

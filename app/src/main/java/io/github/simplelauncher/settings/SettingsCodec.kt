@@ -40,6 +40,7 @@ object SettingsCodec {
         val out = mutablePreferencesOf()
         try {
             AppearanceCodec.write(out, AppearanceCodec.read(input))
+            SearchCodec.write(out, SearchCodec.read(input))
             val tokens = Gesture.entries.associateWith { g ->
                 when (val t = input.asMap()[gestureKey(g)]) {
                     null -> null

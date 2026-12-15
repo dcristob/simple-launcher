@@ -28,6 +28,7 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import io.github.simplelauncher.gestures.GestureBindings
 import io.github.simplelauncher.settings.Appearance
+import io.github.simplelauncher.settings.SearchSettings
 import io.github.simplelauncher.settings.SettingsRepository
 import io.github.simplelauncher.settings.settingsDataStore
 import io.github.simplelauncher.system.AndroidStatusBarPanels
@@ -106,6 +107,7 @@ class AppContainer(context: Context) {
 
     /** Icon and label settings, applied live on home and in the drawer. */
     val appearance: StateFlow<Appearance> = settings.appearance.stateIn(appScope, SharingStarted.Eagerly, Appearance())
+    val search: StateFlow<SearchSettings> = settings.search.stateIn(appScope, SharingStarted.Eagerly, SearchSettings())
     val iconPacks = IconPacks(context)
     val iconCache = IconCache(
         density = context.resources.displayMetrics.density,
