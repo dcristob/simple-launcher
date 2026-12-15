@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -231,10 +232,10 @@ fun DrawerScreen(
                         ShowAllAppsRow(results.size, onClick = viewModel::expandApps)
                     }
                 }
-                items(contactHits, key = { "contact-" + it.lookupUri }, span = { GridItemSpan(maxLineSpan) }) { hit ->
+                itemsIndexed(contactHits, key = { i, hit -> "contact-$i-" + hit.lookupUri }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { _, hit ->
                     ContactRow(hit, onLaunched = closeOnLaunch)
                 }
-                items(engineRows, key = { "engine-" + it.name + it.template + it.packageName }, span = { GridItemSpan(maxLineSpan) }) { engine ->
+                itemsIndexed(engineRows, key = { i, e -> "engine-$i-" + e.name + e.template + e.packageName }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { _, engine ->
                     EngineRow(engine, query.trim(), onClick = {
                         if (container.engineLauncher.open(engine, query)) closeOnLaunch()
                     })

@@ -69,6 +69,11 @@ class DrawerSearchUiTest {
         rule.onAllNodesWithTag("engine_row").assertCountEquals(2)
     }
 
+    @Test fun identicalEnginesRenderTwoRows() {
+        show(1, listOf(engines[0], engines[0]))
+        rule.onAllNodesWithTag("engine_row").assertCountEquals(2)
+    }
+
     @Test fun appsCappedWithShowAll() {
         show(12, engines)
         appNodes().assertCountEquals(10)
