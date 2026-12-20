@@ -93,6 +93,7 @@ object AppearanceCodec {
     private val STATUS_BAR = booleanPreferencesKey("general.statusBar")
     private val STATUS_ICONS = stringPreferencesKey("general.statusIcons")
     private val LOCK = booleanPreferencesKey("general.lockLayout")
+    private val ROTATE = booleanPreferencesKey("general.rotateHome")
 
     private fun show(a: LabelArea) = booleanPreferencesKey("labels.${a.name}.show")
     private fun size(a: LabelArea) = intPreferencesKey("labels.${a.name}.size")
@@ -153,6 +154,7 @@ object AppearanceCodec {
             statusIcons = prefs.enum(STATUS_ICONS, gd.statusIcons),
             lockLayout = prefs[LOCK] ?: gd.lockLayout,
             defaultPage = (prefs[DEFAULT_PAGE] ?: gd.defaultPage).coerceAtLeast(0),
+            rotateHome = prefs[ROTATE] ?: gd.rotateHome,
         )
         return Appearance(icons, labels, grid, dock, drawer, folders, general)
     }
@@ -188,6 +190,7 @@ object AppearanceCodec {
         prefs.put(STATUS_ICONS, a.general.statusIcons.name, gd.statusIcons.name)
         prefs.put(LOCK, a.general.lockLayout, gd.lockLayout)
         prefs.put(DEFAULT_PAGE, a.general.defaultPage, gd.defaultPage)
+        prefs.put(ROTATE, a.general.rotateHome, gd.rotateHome)
     }
 
     private inline fun <reified E : Enum<E>> Preferences.enum(key: Preferences.Key<String>, default: E): E =

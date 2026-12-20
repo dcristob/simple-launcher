@@ -431,6 +431,7 @@ class HomeActivity : ComponentActivity() {
                         }
                     }
                     LaunchedEffect(general.statusBar) { applyStatusBar(window, general.statusBar) }
+                    LaunchedEffect(general.rotateHome) { requestedOrientation = homeOrientation(general.rotateHome) }
                     // Locked layout: no drags anywhere, explained with a toast.
                     SideEffect {
                         dragController.locked = general.lockLayout

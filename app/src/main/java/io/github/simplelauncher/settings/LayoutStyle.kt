@@ -68,4 +68,6 @@ data class GeneralSettings(
     val lockLayout: Boolean = false,
     /** The page "Go to default page" goes to (0-based; clamped to the pages that exist). */
     val defaultPage: Int = 0,
+    /** The home screen turns with the phone (when the system's auto-rotate is on); off keeps it portrait. */
+    val rotateHome: Boolean = true,
 )

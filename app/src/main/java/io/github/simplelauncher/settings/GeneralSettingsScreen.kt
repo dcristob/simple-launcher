@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import io.github.simplelauncher.R
 
-/** The General section: theme, Material You ([dynamicAvailable] on Android 12+), status bar and the layout lock. */
+/** The General section: theme, Material You ([dynamicAvailable] on Android 12+), status bar, the layout lock and home rotation. */
 @Composable
 fun GeneralSettingsScreen(
     general: GeneralSettings,
@@ -62,6 +62,14 @@ fun GeneralSettingsScreen(
                 general.lockLayout,
                 { v -> onChange { it.copy(lockLayout = v) } },
                 summary = stringResource(R.string.settings_lock_layout_summary),
+            )
+        }
+        item {
+            SwitchRow(
+                stringResource(R.string.settings_rotate_home),
+                general.rotateHome,
+                { v -> onChange { it.copy(rotateHome = v) } },
+                summary = stringResource(R.string.settings_rotate_home_summary),
             )
         }
     }

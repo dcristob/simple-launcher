@@ -197,6 +197,15 @@ class SettingsScreensTest {
         assertEquals(listOf(GeneralSettings(lockLayout = true)), changes)
     }
 
+    @Test fun rotationSwitchToggles() {
+        val changes = mutableListOf<GeneralSettings>()
+        rule.setContent {
+            GeneralSettingsScreen(GeneralSettings(), dynamicAvailable = false, onChange = { changes += it(GeneralSettings()) }, onBack = {})
+        }
+        rule.onNodeWithText("Rotate home screen").performClick()
+        assertEquals(listOf(GeneralSettings(rotateHome = false)), changes)
+    }
+
     @Test fun folderStyleChoice() {
         val changes = mutableListOf<FolderStyle>()
         rule.setContent { FolderSettingsScreen(FolderStyle(), onChange = { changes += it(FolderStyle()) }, onBack = {}) }

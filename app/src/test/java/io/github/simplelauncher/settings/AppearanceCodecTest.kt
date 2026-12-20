@@ -84,7 +84,7 @@ class AppearanceCodecTest {
             dock = DockStyle(5, DockBackground.PILL, 0xFF112233, 60, 16),
             drawer = DrawerStyle(DrawerLayout.LIST, 4, 0xFF000000, 80, SearchPosition.BOTTOM, DrawerRow.FREQUENT),
             folders = FolderStyle(FolderPreview.STACKED, 0xFF00FF00, 70),
-            general = GeneralSettings(ThemeMode.DARK, false, false, StatusIcons.LIGHT, true, 2),
+            general = GeneralSettings(ThemeMode.DARK, false, false, StatusIcons.LIGHT, true, 2, rotateHome = false),
         )
         AppearanceCodec.write(prefs, want)
         assertEquals(want, AppearanceCodec.read(prefs))

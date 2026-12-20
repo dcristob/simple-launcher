@@ -176,6 +176,8 @@
     <string name="settings_status_icons_dark">Dark</string>
     <string name="settings_lock_layout">Lock home layout</string>
     <string name="settings_lock_layout_summary">No moving, adding or removing items</string>
+    <string name="settings_rotate_home">Rotate home screen</string>
+    <string name="settings_rotate_home_summary">Turns with the phone when auto-rotate is on; off keeps it portrait</string>
     <string name="settings_hidden_apps">Hidden apps</string>
     <string name="settings_hidden_count">%1$d hidden</string>
     <string name="settings_search_apps">Search apps</string>
