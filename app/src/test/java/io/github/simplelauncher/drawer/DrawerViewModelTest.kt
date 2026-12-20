@@ -38,14 +38,14 @@ class DrawerViewModelTest {
 
     @Test
     fun emptyQueryShowsAllApps() = runTest(dispatcher) {
-        val vm = DrawerViewModel(apps)
+        val vm = DrawerViewModel(apps, checkContext = dispatcher)
         advanceUntilIdle()
         assertEquals(listOf("Camera", "Google Maps", "Maps", "Phone"), labels(vm.results.value))
     }
 
     @Test
     fun queryFiltersResults() = runTest(dispatcher) {
-        val vm = DrawerViewModel(apps)
+        val vm = DrawerViewModel(apps, checkContext = dispatcher)
         vm.onQueryChange("ma")
         advanceUntilIdle()
         assertEquals(listOf("Maps", "Google Maps", "Camera"), labels(vm.results.value))
@@ -53,7 +53,7 @@ class DrawerViewModelTest {
 
     @Test
     fun resultsUpdateWhenAppsChange() = runTest(dispatcher) {
-        val vm = DrawerViewModel(apps)
+        val vm = DrawerViewModel(apps, checkContext = dispatcher)
         vm.onQueryChange("mail")
         advanceUntilIdle()
         assertEquals(emptyList<String>(), labels(vm.results.value))
@@ -64,7 +64,7 @@ class DrawerViewModelTest {
 
     @Test
     fun topResultNullForBlankQuery() = runTest(dispatcher) {
-        val vm = DrawerViewModel(apps)
+        val vm = DrawerViewModel(apps, checkContext = dispatcher)
         vm.onQueryChange("  ")
         advanceUntilIdle()
         assertNull(vm.enter())
@@ -72,7 +72,7 @@ class DrawerViewModelTest {
 
     @Test
     fun topResultNullWhenNoMatches() = runTest(dispatcher) {
-        val vm = DrawerViewModel(apps, search = MutableStateFlow(SearchSettings(engines = emptyList())))
+        val vm = DrawerViewModel(apps, search = MutableStateFlow(SearchSettings(engines = emptyList())), checkContext = dispatcher)
         vm.onQueryChange("zzz")
         advanceUntilIdle()
         assertNull(vm.enter())
@@ -80,7 +80,7 @@ class DrawerViewModelTest {
 
     @Test
     fun topResultIsFirstRanked() = runTest(dispatcher) {
-        val vm = DrawerViewModel(apps)
+        val vm = DrawerViewModel(apps, checkContext = dispatcher)
         vm.onQueryChange("map")
         advanceUntilIdle()
         assertEquals("Maps", (vm.enter() as EnterAction.Launch).app.label)
@@ -88,7 +88,7 @@ class DrawerViewModelTest {
 
     @Test
     fun clearQueryRestoresAll() = runTest(dispatcher) {
-        val vm = DrawerViewModel(apps)
+        val vm = DrawerViewModel(apps, checkContext = dispatcher)
         vm.onQueryChange("map")
         advanceUntilIdle()
         vm.clearQuery()
@@ -102,6 +102,7 @@ class DrawerViewModelTest {
         val vm = DrawerViewModel(
             MutableStateFlow(listOf(app("Maps"), app("Camera").copy(hidden = true))),
             search = MutableStateFlow(SearchSettings(engines = emptyList())),
+            checkContext = dispatcher,
         )
         vm.onQueryChange("cam")
         advanceUntilIdle()
@@ -114,7 +115,7 @@ class DrawerViewModelTest {
         val hidden = app("Secret").copy(hidden = true)
         val source = MutableStateFlow(listOf(app("Maps"), hidden))
         val launches = MutableStateFlow(listOf(Launch(hidden.key, 9, 9), Launch(app("Maps").key, 1, 1)))
-        val vm = DrawerViewModel(source, launches, MutableStateFlow(io.github.simplelauncher.settings.DrawerRow.FREQUENT))
+        val vm = DrawerViewModel(source, launches, MutableStateFlow(io.github.simplelauncher.settings.DrawerRow.FREQUENT), checkContext = dispatcher)
         advanceUntilIdle()
         assertEquals(listOf("Maps"), labels(vm.rowApps.value))
     }
@@ -124,7 +125,7 @@ class DrawerViewModelTest {
         val pin = app("Route").copy(inDrawer = false)
         val source = MutableStateFlow(listOf(app("Maps"), pin))
         val launches = MutableStateFlow(listOf(Launch(pin.key, 9, 9), Launch(app("Maps").key, 1, 1)))
-        val vm = DrawerViewModel(source, launches, MutableStateFlow(io.github.simplelauncher.settings.DrawerRow.FREQUENT))
+        val vm = DrawerViewModel(source, launches, MutableStateFlow(io.github.simplelauncher.settings.DrawerRow.FREQUENT), checkContext = dispatcher)
         vm.onQueryChange("r")
         advanceUntilIdle()
         assertEquals(listOf("Maps"), labels(vm.rowApps.value))
@@ -134,7 +135,7 @@ class DrawerViewModelTest {
     @Test
     fun rowEmptyWhenOff() = runTest(dispatcher) {
         val launches = MutableStateFlow(listOf(Launch(app("Maps").key, 1, 1)))
-        val vm = DrawerViewModel(apps, launches, MutableStateFlow(io.github.simplelauncher.settings.DrawerRow.OFF))
+        val vm = DrawerViewModel(apps, launches, MutableStateFlow(io.github.simplelauncher.settings.DrawerRow.OFF), checkContext = dispatcher)
         advanceUntilIdle()
         assertEquals(emptyList<String>(), labels(vm.rowApps.value))
     }

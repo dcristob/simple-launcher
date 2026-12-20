@@ -1,5 +1,6 @@
 package io.github.simplelauncher.drawer
 
+import kotlin.coroutines.EmptyCoroutineContext
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasSetTextAction
@@ -43,6 +44,7 @@ class DrawerSearchUiTest {
         val vm = DrawerViewModel(
             MutableStateFlow(apps),
             search = flowOf(SearchSettings(engines = engines)),
+            checkContext = EmptyCoroutineContext,
         )
         rule.setContent {
             CompositionLocalProvider(

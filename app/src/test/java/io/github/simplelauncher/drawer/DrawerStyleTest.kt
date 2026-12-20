@@ -1,5 +1,6 @@
 package io.github.simplelauncher.drawer
 
+import kotlin.coroutines.EmptyCoroutineContext
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
@@ -35,7 +36,7 @@ class DrawerStyleTest {
     private val beta = app("Beta")
 
     private fun show(style: DrawerStyle, launches: List<Launch> = emptyList()) {
-        val vm = DrawerViewModel(MutableStateFlow(listOf(alpha, beta)), MutableStateFlow(launches), MutableStateFlow(style.row))
+        val vm = DrawerViewModel(MutableStateFlow(listOf(alpha, beta)), MutableStateFlow(launches), MutableStateFlow(style.row), checkContext = EmptyCoroutineContext)
         rule.setContent {
             CompositionLocalProvider(LocalDragController provides DragController(), LocalAppearance provides Appearance(drawer = style)) {
                 DrawerScreen(viewModel = vm, onClose = {}, onDragOut = {}, onAddToHome = {})
